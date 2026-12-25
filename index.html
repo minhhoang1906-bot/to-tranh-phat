@@ -50,7 +50,8 @@ footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:
 <div class="row">
 <button id="mfill" aria-pressed="true">🪣 Đổ màu</button>
 <button id="mpen" aria-pressed="false">🖌 Vẽ cọ</button>
-<select id="size" aria-label="Cỡ cọ" style="font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px"><option value="8">Nét nhỏ</option><option value="20" selected>Nét vừa</option><option value="46">Nét to</option></select>
+<button id="mtrace" aria-pressed="false">✏️ Đồ theo nét</button>
+<select id="size" aria-label="Cỡ cọ" style="font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px"><option value="5">Bút chì</option><option value="8">Nét nhỏ</option><option value="20" selected>Nét vừa</option><option value="46">Nét to</option></select>
 <button id="undo">↶ Hoàn tác</button>
 <button id="zin" aria-label="Phóng to">＋ To</button>
 <button id="zout" aria-label="Thu nhỏ">－ Nhỏ</button>
@@ -185,7 +186,8 @@ async function kv(mode,key,val){
   const q=mode==='put'?st.put(val,key):mode==='del'?st.delete(key):st.get(key);
   t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>{$('msg').textContent='Máy không lưu được tiến độ';ok()}});
 }
-let cur,color=COLORS[0][1],zoom=1,hist=[],mode='fill',pc,lc,wall,mine=[],busy=0;
+let cur,color=COLORS[0][1],zoom=1,hist=[],mode='fill',pc,lc,wall,mine=[],busy=0,trace=false;
+const khoa=()=>(trace?'trace:':'paint:')+cur.id;
 const img=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const ctx=c=>c.getContext('2d',{willReadFrequently:true});
@@ -252,14 +254,20 @@ async function netTranh(p){
  const i=await img(p.img),c=canvas(i.width,i.height);ctx(c).drawImage(i,0,0);
  return toLines(Uint8Array.from(gray(c),v=>Math.min(255,Math.max(0,(245-v)*1.5))),c.width,c.height);
 }
+// đồ theo nét: tranh thành đường đứt mờ để người dùng vẽ đè
+function netCham(src){
+ const c=canvas(src.width,src.height),g=ctx(c),o=canvas(30,30);ctx(o).fillRect(0,0,22,30);ctx(o).fillRect(22,0,8,22);
+ g.drawImage(src,0,0);g.globalCompositeOperation='destination-in';g.fillStyle=g.createPattern(o,'repeat');g.fillRect(0,0,c.width,c.height);
+ c.style.opacity=.6;return c;
+}
 async function load(p){
  if(busy)return;busy=1;
  try{
-  cur=p;hist=[];lc=await linesFor(p);lc.id='lines';
+  cur=p;hist=[];lc=await linesFor(p);if(trace)lc=netCham(lc);lc.id='lines';
   pc=canvas(lc.width,lc.height);pc.id='paint';const g=ctx(pc);g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);
-  const saved=await kv('get','paint:'+p.id);
+  const saved=await kv('get',khoa());
   if(saved)g.drawImage(await img(saved),0,0);
-  else if(p.make&&old[p.id]){ // chuyển tiến độ đã tô ở bản trước
+  else if(!trace&&p.make&&old[p.id]){ // chuyển tiến độ đã tô ở bản trước
    const [vb,body]=p.make(),d=document.createElement('div');d.innerHTML=`<svg>${body}</svg>`;
    d.querySelectorAll('.r').forEach((e,i)=>{if(old[p.id][i])e.setAttribute('style','fill:'+old[p.id][i])});
    g.drawImage(await svgCanvas(vb,d.firstChild.innerHTML,'.r{fill:#fff;stroke:none}.d{display:none}'),0,0);
@@ -272,13 +280,13 @@ async function load(p){
  }catch(e){$('msg').textContent='Không mở được tranh này'}
  busy=0;
 }
-const keep=()=>kv('put','paint:'+cur.id,pc.toDataURL('image/png'));
+const keep=()=>kv('put',khoa(),pc.toDataURL('image/png'));
 function snap(){hist.push(ctx(pc).getImageData(0,0,pc.width,pc.height));if(hist.length>12)hist.shift()}
 function progress(){
  const d=ctx(pc).getImageData(0,0,pc.width,pc.height).data;let all=0,done=0;
- for(let i=0;i<wall.length;i+=7){if(wall[i])continue;all++;if(d[i*4]<250||d[i*4+1]<250||d[i*4+2]<250)done++}
+ for(let i=0;i<wall.length;i+=7){if(!!wall[i]!==trace)continue;all++;if(d[i*4]<250||d[i*4+1]<250||d[i*4+2]<250)done++}
  const p=all?Math.round(done/all*100):0;
- $('prog').textContent=`Đã tô khoảng ${p}%`;
+ $('prog').textContent=`Đã ${trace?'đồ':'tô'} khoảng ${p}%`;
  const q=cur;
  $('quote').style.display='block';
  $('quote').innerHTML=`<b style="display:block;margin-bottom:4px">${q.name}</b>“${q.q}”<small>${q.src}</small>`;
@@ -308,7 +316,12 @@ function bind(){
  pc.onpointerup=pc.onpointercancel=()=>{if(!last)return;last=null;keep();progress()};
 }
 function setMode(m){mode=m;$('mfill').setAttribute('aria-pressed',m==='fill');$('mpen').setAttribute('aria-pressed',m==='pen');$('stage').classList.toggle('pen',m==='pen')}
-$('mfill').onclick=()=>setMode('fill');$('mpen').onclick=()=>setMode('pen');
+async function doiTo(on,m){
+ if(busy)return;
+ if(on!==trace){trace=on;$('size').value=on?'5':'20';await load(cur)}
+ setMode(m);$('mtrace').setAttribute('aria-pressed',on);$('mpen').setAttribute('aria-pressed',!on&&m==='pen');
+}
+$('mfill').onclick=()=>doiTo(false,'fill');$('mpen').onclick=()=>doiTo(false,'pen');$('mtrace').onclick=()=>doiTo(true,'pen');
 $('undo').onclick=()=>{const h=hist.pop();if(h){ctx(pc).putImageData(h,0,0);keep();progress()}};
 // nút cần chạm 2 lần mới thực hiện
 function twice(id,warn,run){const b=$(id),t=b.textContent;let a=0;b.onclick=()=>{if(!a){b.textContent=warn;a=setTimeout(()=>{a=0;b.textContent=t},3000);return}clearTimeout(a);a=0;b.textContent=t;run()}}
@@ -319,7 +332,7 @@ $('zout').onclick=()=>{zoom=Math.max(1,zoom-.5);applyZoom()};
 let dl=null;(async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
 $('save').onclick=async()=>{
  try{
-  const c=canvas(pc.width,pc.height),g=ctx(c);g.drawImage(pc,0,0);g.drawImage(lc,0,0);
+  const c=canvas(pc.width,pc.height),g=ctx(c);g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(pc,0,0);if(!trace)g.drawImage(lc,0,0);
   if(dl){const blob=await new Promise(r=>c.toBlob(r,'image/png'));await dl.save({filename:`tranh-${cur.id}.png`,data:blob});$('msg').textContent='Đã lưu ảnh';return}
   if(window.self===window.top){const a=document.createElement('a');a.href=c.toDataURL();a.download=`tranh-${cur.id}.png`;a.click();$('msg').textContent='Đã lưu ảnh';return}
   $('out').innerHTML=`<p>Nhấn giữ vào ảnh để lưu:</p><img alt="Tranh đã tô" src="${c.toDataURL()}">`;$('out').style.display='block';$('out').scrollIntoView();
