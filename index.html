@@ -9,6 +9,7 @@
 :root{--bg:#f6f0e4;--card:#fffdf8;--ink:#3b2f24;--mute:#7c6b58;--line:#e2d5bd;--acc:#9a5b13}
 @media (prefers-color-scheme:dark){:root{--bg:#1e1914;--card:#2a231c;--ink:#f0e6d6;--mute:#b7a58d;--line:#453a2e;--acc:#e0a64e}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;line-height:1.45}
 button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:42px}
 button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc);font-weight:600}
@@ -314,19 +315,22 @@ function applyZoom(){$('wrap').style.width=zoom*100+'%'}
 $('zin').onclick=()=>{zoom=Math.min(3,zoom+.5);applyZoom()};
 $('zout').onclick=()=>{zoom=Math.max(1,zoom-.5);applyZoom()};
 // Gợi ý tự động: chỉ lấy ảnh Wikimedia Commons thuộc phạm vi công cộng / CC0
-const QUERIES=['buddha line drawing','buddha drawing','bodhisattva drawing','guanyin line drawing','buddha engraving','buddhist lotus drawing'];
-const API='https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=960&gsrsearch=';
+// Butsuzō-zui: sách tượng Phật khắc gỗ của Nhật, nét đen rõ trên nền sáng
+const QUERIES=['Butsuzo-zui'];
+const API='https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=960&gsrsearch=';
 async function addPic(info,title){
  const blob=await (await fetch(info.thumburl)).blob(),url=URL.createObjectURL(blob);
  try{
-  const i=await img(url),k=Math.min(1,1200/Math.max(i.width,i.height)),c=canvas(Math.round(i.width*k),Math.round(i.height*k)),g=ctx(c);
+  const i=await img(url),k=1200/Math.max(i.width,i.height),c=canvas(Math.round(i.width*k),Math.round(i.height*k)),g=ctx(c);
   g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);
   // bỏ ảnh chuyển ra quá trống hoặc quá rậm, khó tô
+  const light=gray(c).reduce((t,v)=>t+(v>150),0)/(c.width*c.height);
+  if(light<.65)return false; // chỉ lấy tranh nét, bỏ ảnh chụp và giấy tối
   const m=photoMask(c,5),dens=m.reduce((t,v)=>t+(v>0),0)/m.length;
   if(dens<.015||dens>.28)return false;
   const w0=wall,t=canvas(160,Math.round(160*c.height/c.width)),tg=ctx(t);tg.fillStyle='#fff';tg.fillRect(0,0,t.width,t.height);tg.drawImage(toLines(m,c.width,c.height),0,0,t.width,t.height);wall=w0;
   const n=mine.reduce((x,p)=>Math.max(x,p.n),0)+1;
-  mine.push({id:'kho'+Date.now(),n,key:title,name:'Tranh '+n,src:c.toDataURL('image/jpeg',.9),thumb:t.toDataURL('image/jpeg',.8),page:info.descriptionurl,sens:5});
+  mine.push({v:2,id:'kho'+Date.now(),n,key:title,name:'Tranh '+n,src:c.toDataURL('image/jpeg',.9),thumb:t.toDataURL('image/jpeg',.8),page:info.descriptionurl,sens:5});
   await kv('put','mine',mine);tabs();return true;
  }finally{URL.revokeObjectURL(url)}
 }
@@ -341,13 +345,12 @@ async function suggest(){
   if(got>=need)break;
   let pages=[];
   try{const j=await (await fetch(API+encodeURIComponent(q))).json();pages=Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index)}catch(e){failed++;continue}
-  let perQuery=0;
   for(const p of pages){
-   if(got>=need||perQuery>=3)break;
+   if(got>=need)break;
    const i=p.imageinfo?.[0],lic=i?.extmetadata?.LicenseShortName?.value||'';
-   if(!i||seen.has(p.title)||!/^image\/(jpeg|png)$/.test(i.mime)||!/public domain|cc0|^pd/i.test(lic)||!/buddh|bodhisattva|guan.?yin|kannon|lotus/i.test(p.title))continue;
+   if(!i||seen.has(p.title)||!/^image\/(jpeg|png)$/.test(i.mime)||!/public domain|cc0|^pd/i.test(lic)||!/butsuz/i.test(p.title))continue;
    seen.add(p.title);
-   try{if(await addPic(i,p.title)){got++;perQuery++}}catch(e){}
+   try{if(await addPic(i,p.title)){got++}}catch(e){}
   }
  }
  await kv('put','seen',[...seen]);
@@ -374,7 +377,8 @@ COLORS.forEach(([n,c])=>{const b=document.createElement('button');b.style.backgr
 const lab=document.createElement('label');lab.title='Màu tự chọn';lab.innerHTML='<input type="color" id="custom" value="#c0582b" aria-label="Màu tự chọn">';$('pal').appendChild(lab);
 $('custom').oninput=e=>pick(lab,'Màu tự chọn',e.target.value);
 pick($('pal').firstChild,COLORS[0][0],color);
-kv('get','mine').then(async m=>{mine=m||[];tabs();await load(PICS[0]);suggest()});
+kv('get','mine').then(async m=>{mine=(m||[]).filter(p=>p.v===2);
+ if(mine.length!==(m||[]).length){for(const p of m)if(p.v!==2)await kv('del','paint:'+p.id);await kv('put','mine',mine);await kv('del','seen');await kv('del','day')}tabs();await load(PICS[0]);suggest()});
 </script>
 </body>
 </html>
