@@ -50,7 +50,7 @@ footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:
 <div class="row">
 <button id="mfill" aria-pressed="true">🪣 Đổ màu</button>
 <button id="mpen" aria-pressed="false">🖌 Vẽ cọ</button>
-<button id="mtrace" aria-pressed="false">✏️ Đồ theo nét</button>
+<button id="mtrace" aria-pressed="false">✒️ Tô lại nét</button>
 <select id="size" aria-label="Cỡ cọ" style="font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px"><option value="5">Bút chì</option><option value="8">Nét nhỏ</option><option value="20" selected>Nét vừa</option><option value="46">Nét to</option></select>
 <button id="undo">↶ Hoàn tác</button>
 <button id="zin" aria-label="Phóng to">＋ To</button>
@@ -254,16 +254,24 @@ async function netTranh(p){
  const i=await img(p.img),c=canvas(i.width,i.height);ctx(c).drawImage(i,0,0);
  return toLines(Uint8Array.from(gray(c),v=>Math.min(255,Math.max(0,(245-v)*1.5))),c.width,c.height);
 }
-// đồ theo nét: tranh thành đường đứt mờ để người dùng vẽ đè
-function netCham(src){
- const c=canvas(src.width,src.height),g=ctx(c),o=canvas(30,30);ctx(o).fillRect(0,0,22,30);ctx(o).fillRect(22,0,8,22);
- g.drawImage(src,0,0);g.globalCompositeOperation='destination-in';g.fillStyle=g.createPattern(o,'repeat');g.fillRect(0,0,c.width,c.height);
- c.style.opacity=.6;return c;
+// tô lại nét: tranh là nét chì mờ, bút đi đến đâu nét mực hiện đến đó
+let goc,mucMau={};
+function netMo(src){
+ goc=src;mucMau={};
+ const c=canvas(src.width,src.height);ctx(c).drawImage(src,0,0);c.style.opacity=.32;return c;
+}
+function muc(mau){
+ if(!mucMau[mau]){
+  const t=canvas(goc.width,goc.height),g=ctx(t);g.drawImage(goc,0,0);g.globalCompositeOperation='source-in';g.fillStyle=mau;g.fillRect(0,0,t.width,t.height);
+  const c=canvas(goc.width,goc.height),h=ctx(c);h.fillStyle='#fff';h.fillRect(0,0,c.width,c.height);h.drawImage(t,0,0);h.drawImage(t,0,0);
+  mucMau={[mau]:ctx(pc).createPattern(c,'no-repeat')};
+ }
+ return mucMau[mau];
 }
 async function load(p){
  if(busy)return;busy=1;
  try{
-  cur=p;hist=[];lc=await linesFor(p);if(trace)lc=netCham(lc);lc.id='lines';
+  cur=p;hist=[];lc=await linesFor(p);if(trace)lc=netMo(lc);lc.id='lines';
   pc=canvas(lc.width,lc.height);pc.id='paint';const g=ctx(pc);g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);
   const saved=await kv('get',khoa());
   if(saved)g.drawImage(await img(saved),0,0);
@@ -310,15 +318,20 @@ const at=e=>{const r=pc.getBoundingClientRect();return[Math.max(0,Math.min(pc.wi
 function bind(){
  let last=null;
  pc.onclick=e=>{if(mode==='fill')fill(...at(e))};
- const line=(a,b)=>{const g=ctx(pc);g.strokeStyle=color;g.lineWidth=+$('size').value;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(...a);g.lineTo(b[0]+.01,b[1]);g.stroke()};
+ const line=(a,b)=>{const g=ctx(pc);g.strokeStyle=trace?muc(color):color;g.lineWidth=+$('size').value;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(...a);g.lineTo(b[0]+.01,b[1]);g.stroke()};
  pc.onpointerdown=e=>{if(mode!=='pen'||!e.isPrimary)return;pc.setPointerCapture(e.pointerId);snap();last=at(e);line(last,last)};
  pc.onpointermove=e=>{if(!last||!e.isPrimary)return;const p=at(e);line(last,p);last=p};
  pc.onpointerup=pc.onpointercancel=()=>{if(!last)return;last=null;keep();progress()};
 }
 function setMode(m){mode=m;$('mfill').setAttribute('aria-pressed',m==='fill');$('mpen').setAttribute('aria-pressed',m==='pen');$('stage').classList.toggle('pen',m==='pen')}
+let mauCu;
 async function doiTo(on,m){
  if(busy)return;
- if(on!==trace){trace=on;$('size').value=on?'5':'20';await load(cur)}
+ if(on!==trace){trace=on;$('size').value='20';
+  const b=[...$('pal').children];
+  if(on){mauCu=color;pick(b.find(x=>x.title==='Đen'),'Đen','#2b2420')}
+  else{const i=COLORS.findIndex(c=>c[1]===mauCu);if(i>=0)pick(b[i],COLORS[i][0],mauCu)}
+  await load(cur)}
  setMode(m);$('mtrace').setAttribute('aria-pressed',on);$('mpen').setAttribute('aria-pressed',!on&&m==='pen');
 }
 $('mfill').onclick=()=>doiTo(false,'fill');$('mpen').onclick=()=>doiTo(false,'pen');$('mtrace').onclick=()=>doiTo(true,'pen');
