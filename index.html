@@ -16,6 +16,8 @@ button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var
 button:disabled{opacity:.4}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #quote{display:none!important}
+#nguoi{align-items:center}#nguoi select,#nguoi input,#kho input{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px;min-height:42px}#danh{font-size:.88rem;color:var(--acc);font-weight:600}
+#kho{margin:8px 0;padding:12px 14px;background:var(--card);border:1px solid var(--acc);border-radius:14px;font-size:.9rem}#kho h2{font:700 1rem Georgia,serif;margin:10px 0 4px}#kho h2:first-child{margin-top:0}#kho ul{margin:0;padding-left:18px}#kho .dat{color:var(--acc);font-weight:600}
 #nhac{align-items:center}#nhac select{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px;min-height:42px}#nhac input[type=range]{flex:1;min-width:90px;max-width:180px;accent-color:var(--acc)}#tenbai{font-size:.8rem;color:var(--mute);flex-basis:100%}
 </style>
 </head>
@@ -44,6 +46,12 @@ footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:
 </style>
 <main>
 <header><h1>An Nhiên · Tô tranh Phật</h1><p>Không quảng cáo, không gói trả phí. Chọn màu, bật nhạc, thả lỏng và tô từ tốn. Mỗi ngày app gợi ý một tranh.</p></header>
+<div class="row" id="nguoi">
+<select id="user" aria-label="Người đang tô"></select>
+<span id="danh"></span>
+<button id="mkho" aria-pressed="false">🪷 Kho công đức</button>
+</div>
+<div id="kho" hidden></div>
 <div id="goiy" style="font-size:.85rem;color:var(--acc)"></div>
 <nav class="row" id="tabs"></nav>
 <div class="row">
@@ -62,10 +70,15 @@ footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:
 </div>
 <div class="row" id="nhac">
 <button id="play" aria-pressed="false">🎵 Bật nhạc</button>
-<select id="bai" aria-label="Chọn nhạc"><option value="chuong">Chuông thiền</option><option value="dan">Đàn ngũ cung</option><option value="suoi">Suối và chuông</option><option value="toi">Nhạc của tôi…</option></select>
+<select id="bai" aria-label="Chọn nhạc"><option value="chuong">Chuông thiền</option><option value="dan">Đàn ngũ cung</option><option value="suoi">Suối và chuông</option><option value="giong">🎙 Giọng đọc Tuệ</option><option value="toi">Nhạc của tôi…</option></select>
 <input type="range" id="vol" min="0" max="100" value="55" aria-label="Âm lượng" hidden>
 <input type="file" id="file" accept="audio/*" hidden>
 <span id="tenbai"></span>
+</div>
+<div id="giong" hidden style="margin:8px 0">
+<select id="bdoc" aria-label="Chọn bài đọc" style="font:inherit;width:100%;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px"></select>
+<div id="khung" style="margin-top:6px"></div>
+<div style="font-size:.8rem;color:var(--mute)">Giọng đọc và video của kênh <a href="https://www.tiktok.com/@thantamtue.official" target="_blank" rel="noopener" style="color:var(--acc)">Tuệ (@thantamtue.official)</a>, phát bằng trình phát chính thức của TikTok, cần có mạng. Nếu chưa nghe thấy, chạm ▶ trong khung.</div>
 </div>
 <div id="stage"></div>
 <div id="quote" aria-live="polite"></div>
@@ -94,7 +107,42 @@ async function kv(mode,key,val){
   t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>{$('msg').textContent='Máy không lưu được tiến độ';ok()}});
 }
 let cur,color=COLORS[0][1],zoom=1,hist=[],mode='fill',pc,lc,wall,mine=[],busy=0,trace=false;
-const khoa=()=>(trace?(cur.chi?'chi:':'trace:'):'paint:')+cur.id;
+// người dùng và công đức (lưu trên máy này). Người đầu tiên giữ nguyên tranh đã tô trước đây.
+const BAC=[[0,'Thiện Hữu'],[1,'Sơ Phát Tâm'],[3,'Tín Tâm'],[7,'Cư Sĩ'],[15,'Tinh Tấn'],[30,'Chánh Niệm'],[60,'An Lạc'],[108,'Liên Hoa']];
+const DU={to:80,do:60}; // phần trăm cần đạt để một tranh được tính là xong
+let nd={cur:'u0',ds:[{id:'u0',ten:'Bạn',xong:[]}]};
+const nguoiDung=()=>nd.ds.find(u=>u.id===nd.cur);
+const bac=n=>BAC.filter(b=>n>=b[0]).pop()[1];
+const luuND=()=>kv('put','nguoidung',JSON.stringify(nd));
+const sanSang=kv('get','nguoidung').then(v=>{if(v)nd=JSON.parse(v);veND()});
+const the=(t,txt,cls)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(cls)e.className=cls;return e};
+function veND(){
+ const u=nguoiDung(),n=u.xong.length;
+ $('user').replaceChildren(...nd.ds.map(x=>new Option(x.ten,x.id)),new Option('＋ Thêm người mới','+'));$('user').value=nd.cur;
+ $('danh').textContent=`${bac(n)} · ${n} công đức`;
+ if(!$('kho').hidden)veKho();
+}
+function veKho(){
+ const u=nguoiDung(),n=u.xong.length,sau=BAC.find(b=>b[0]>n),k=$('kho');
+ const ds=(tieu,dong)=>{const l=the('ul');dong.forEach(([t,c])=>l.append(the('li',t,c)));k.append(the('h2',tieu),l)};
+ k.replaceChildren();
+ ds('Công đức của '+u.ten,[[`${n} công đức · ${bac(n)}`,'dat'],[sau?`Còn ${sau[0]-n} công đức để đạt “${sau[1]}”`:'Đã đạt bậc cao nhất']]);
+ ds('Tranh đã hoàn thành',n?u.xong.map(x=>[x.name+' · '+x.ngay]):[['Chưa có tranh nào']]);
+ ds('Đạo tràng trên máy này',[...nd.ds].sort((a,b)=>b.xong.length-a.xong.length).map(x=>[`${x.ten} · ${bac(x.xong.length)} · ${x.xong.length}`,x.id===nd.cur?'dat':'']));
+ ds('Các bậc tu tập',BAC.map(([m,t])=>[`${t}: từ ${m} công đức`,t===bac(n)?'dat':'']));
+ const i=the('input'),b=the('button','Đổi tên');i.value=u.ten;i.maxLength=30;i.setAttribute('aria-label','Tên của bạn');
+ b.onclick=()=>{const t=i.value.trim();if(t){u.ten=t;luuND();veND()}};
+ const h=the('div','', 'row');h.append(i,b);k.append(h);
+}
+function thuong(p){
+ const u=nguoiDung();
+ if(p<(trace?DU.do:DU.to)||u.xong.some(x=>x.id===cur.id))return;
+ const cu=bac(u.xong.length);
+ u.xong.push({id:cur.id,name:cur.name,ngay:new Date().toLocaleDateString('vi-VN')});luuND();veND();
+ const moi=bac(u.xong.length);
+ $('msg').textContent='🪷 +1 công đức'+(moi!==cu?` · Bạn đạt bậc “${moi}”`:'');
+}
+const khoa=()=>(nd.cur==='u0'?'':nd.cur+'|')+(trace?(cur.chi?'chi:':'trace:'):'paint:')+cur.id;
 const img=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const ctx=c=>c.getContext('2d',{willReadFrequently:true});
@@ -178,10 +226,10 @@ async function load(p){
   const saved=await kv('get',khoa());
   if(saved)g.drawImage(await img(saved),0,0);
   const w=document.createElement('div');w.id='wrap';w.append(pc,lc);$('stage').replaceChildren(w);
-  bind();applyZoom();progress();
+  $('msg').textContent='';bind();applyZoom();progress();
   tabs();
   
-    $('out').style.display='none';$('msg').textContent='';
+    $('out').style.display='none';
  }catch(e){$('msg').textContent='Không mở được tranh này'}
  busy=0;
 }
@@ -191,11 +239,13 @@ function progress(){
  const d=ctx(pc).getImageData(0,0,pc.width,pc.height).data;let all=0,done=0;
  for(let i=0;i<wall.length;i+=7){if(!!wall[i]!==trace)continue;all++;if(d[i*4]<250||d[i*4+1]<250||d[i*4+2]<250)done++}
  const p=all?Math.round(done/all*100):0;
- $('prog').textContent=`Đã ${trace?'đồ':'tô'} khoảng ${p}%`;
+ const co=nguoiDung().xong.some(x=>x.id===cur.id);
+ $('prog').textContent=`Đã ${trace?'đồ':'tô'} khoảng ${p}% · ${co?'đã được tính công đức':'đạt '+(trace?DU.do:DU.to)+'% được +1 công đức'}`;
  const q=cur;
  $('quote').style.display='block';
  $('quote').innerHTML=`<b style="display:block;margin-bottom:4px">${q.name}</b>“${q.q}”<small>${q.src}</small>`;
  $('undo').disabled=!hist.length;
+ thuong(p);
 }
 function fill(x,y){
  const w=pc.width,h=pc.height,n=w*h,s=y*w+x;
@@ -265,6 +315,13 @@ async function doiTo(on,m){
   await load(cur)}
  setMode(m);$('mtrace').setAttribute('aria-pressed',on);$('trong').hidden=on;$('mpen').setAttribute('aria-pressed',!on&&m==='pen');
 }
+$('mkho').onclick=()=>{const m=$('kho').hidden;$('kho').hidden=!m;$('mkho').setAttribute('aria-pressed',m);if(m)veKho()};
+$('user').onchange=async()=>{
+ if(busy){veND();return}
+ let v=$('user').value;
+ if(v==='+'){v='u'+Date.now();nd.ds.push({id:v,ten:'Người '+(nd.ds.length+1),xong:[]});if($('kho').hidden){$('kho').hidden=false;$('mkho').setAttribute('aria-pressed',true)}}
+ nd.cur=v;await luuND();veND();await load(cur);
+};
 $('mfill').onclick=()=>doiTo(false,'fill');$('mpen').onclick=()=>doiTo(false,'pen');$('mtrace').onclick=()=>doiTo(true,'pen');
 $('trong').onclick=()=>$('trong').setAttribute('aria-pressed',$('trong').getAttribute('aria-pressed')!=='true');
 $('undo').onclick=()=>{const h=hist.pop();if(h){ctx(pc).putImageData(h,0,0);keep();progress()}};
@@ -297,6 +354,7 @@ const homNay=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)%3
 $('goiy').textContent='Gợi ý hôm nay: '+PICS[homNay].name;
 // tranh thêm hằng ngày: chỉ cần tải tranh-001.json, tranh-002.json... lên cùng thư mục, app tự nhận theo số thứ tự
 (async()=>{
+ await sanSang;
  const them=[];
  for(let i=1;i<1000;i++){
   try{const r=await fetch(`tranh-${String(i).padStart(3,'0')}.json`,{cache:'no-cache'});if(!r.ok)break;const p=await r.json();if(p.id&&p.img&&p.name&&p.q)them.push(p)}catch(e){break}
@@ -341,13 +399,25 @@ function phat(bai){
    if(Math.random()<.2)not(NGU[buoc]/2,.05,4,.08,.2,tong)},1500,3000)}
  if(bai==='suoi'){suoi();lap(()=>chuong(261.63,.09),14000,22000)}
 }
+// bài đọc: chỉ nhúng trình phát TikTok, không tải hay chép tệp của kênh
+const BAIDOC=[['7722110986970287380','Hai đầu sinh tử, đều có người thân'],['7723144219237387527','Vô hình quyết định hữu hình'],['7723072330330754310','Thất bại cũng là tài sản'],['7722849071332953352','Bốn điều ngàn vàng khó mua'],['7722770776021159174','15 nguyên tắc'],['7722701664385355014','Không phải có tiền mới hạnh phúc'],['7722674591860002056','Mất chưa hẳn là hoạ'],['7722411802235112756','Lần ngộ không khóc duy nhất'],['7722342315003628852','Đời ai cũng có khuyết'],['7722058453400702228','Đời người có hạn'],['7721950905746132276','Buông bỏ chính là có được'],['7721749129180892436','Đừng “chẳng nỡ” với chính mình'],['7721743373022792981','Cứ làm đi, càng làm càng giỏi'],['7721727164839710004','Giữ mạng trước, giữ tiền sau'],['7721556103284215058','Hôn nhân không như phim'],['7721359943235947784','Người tính không bằng Trời tính'],['7698999030407236882','Gieo một duyên lành (Kinh Pháp Hoa, phẩm 18)']];
+BAIDOC.forEach(([id,t])=>$('bdoc').add(new Option(t,id)));
+function phatDoc(){
+ const f=document.createElement('iframe');f.src=`https://www.tiktok.com/player/v1/${$('bdoc').value}?autoplay=1&rel=0`;f.title='Bài đọc trên TikTok';f.allow='autoplay; fullscreen; encrypted-media';
+ f.style.cssText='display:block;width:100%;height:240px;border:0;border-radius:12px;background:#000';$('khung').replaceChildren(f);$('giong').hidden=false;
+}
+$('bdoc').onchange=()=>{dang=true;phatDoc();nut()};
+addEventListener('message',e=>{const d=e.data;if(e.origin!=='https://www.tiktok.com'||!d?.['x-tiktok-player']||d.type!=='onStateChange'||d.value!==0||$('giong').hidden)return;
+ const c=$('bdoc');c.selectedIndex=(c.selectedIndex+1)%c.length;phatDoc()});
 function tat(){
+ $('khung').replaceChildren();$('giong').hidden=true;
  dang=false;hen.forEach(clearTimeout);hen=[];nguon.forEach(o=>{try{o.stop()}catch(e){}});nguon=[];may.pause();
  if(ac){tong.disconnect();vang.disconnect();ac.close();ac=null}
 }
 async function bat(){
  tat();const bai=$('bai').value;
- if(bai==='toi'){
+ if(bai==='giong'){$('tenbai').textContent='';phatDoc();dang=true}
+ else if(bai==='toi'){
   if(!tep){const l=await kv('get','nhac');if(l)tep=l}
   if(!tep){$('file').click();nut();return}
   if(may.dataset.ten!==tep.name){may.src=URL.createObjectURL(tep.blob);may.dataset.ten=tep.name}
@@ -356,7 +426,7 @@ async function bat(){
  }else{$('tenbai').textContent='';moAm();await ac.resume();dang=true;phat(bai)}
  nut();
 }
-function nut(){$('vol').hidden=!dang;$('play').setAttribute('aria-pressed',dang);$('play').textContent=dang?'⏸ Tắt nhạc':'🎵 Bật nhạc'}
+function nut(){$('vol').hidden=!dang||$('bai').value==='giong';$('play').setAttribute('aria-pressed',dang);$('play').textContent=dang?'⏸ Tắt nhạc':'🎵 Bật nhạc'}
 $('play').onclick=()=>{if(dang){tat();nut()}else bat()};
 $('bai').onchange=()=>bat();
 $('vol').oninput=()=>{if(tong)tong.gain.value=am();may.volume=am()};
