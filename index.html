@@ -348,7 +348,7 @@ async function suggest(){
   for(const p of pages){
    if(got>=need)break;
    const i=p.imageinfo?.[0],lic=i?.extmetadata?.LicenseShortName?.value||'';
-   if(!i||seen.has(p.title)||!/^image\/(jpeg|png)$/.test(i.mime)||!/public domain|cc0|^pd/i.test(lic)||!/butsuz/i.test(p.title))continue;
+   if(!i||seen.has(p.title)||!/^image\/(jpeg|png)$/.test(i.mime)||!/public domain|cc0|^pd/i.test(lic)||!/butsuz|仏像図彙/i.test(p.title))continue;
    seen.add(p.title);
    try{if(await addPic(i,p.title)){got++}}catch(e){}
   }
