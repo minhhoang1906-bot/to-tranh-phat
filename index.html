@@ -411,7 +411,15 @@ $('custom').oninput=e=>pick(lab,'Màu tự chọn',e.target.value);
 pick($('pal').firstChild,COLORS[0][0],color);
 const homNay=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)%3;
 $('goiy').textContent='Gợi ý hôm nay: '+PICS[homNay].name;
-tabs();load(PICS[homNay]);
+// tranh thêm hằng ngày: chỉ cần tải tranh-001.json, tranh-002.json... lên cùng thư mục, app tự nhận theo số thứ tự
+(async()=>{
+ const them=[];
+ for(let i=1;i<1000;i++){
+  try{const r=await fetch(`tranh-${String(i).padStart(3,'0')}.json`,{cache:'no-cache'});if(!r.ok)break;const p=await r.json();if(p.id&&p.img&&p.name&&p.q)them.push(p)}catch(e){break}
+ }
+ if(them.length){PICS.unshift(...them.reverse());$('goiy').textContent='Tranh mới nhất: '+PICS[0].name;load(PICS[0])}
+ else{tabs();load(PICS[homNay])}
+})();
 
 // ---- Nhạc thiền: app tự tạo âm thanh (không lời, không cần mạng) hoặc phát tệp của người dùng ----
 let ac,tong,vang,dang=false,hen=[],nguon=[],tep=null,buoc=4;
