@@ -218,10 +218,12 @@ function muc(mau){
  }
  return mucMau[mau];
 }
+// dấu bản quyền ở góc dưới phải, trong khung câu kinh
+function dauBQ(c){const g=ctx(c);g.save();g.globalCompositeOperation='source-over';g.font='600 30px Arial, sans-serif';g.textAlign='right';g.textBaseline='alphabetic';g.fillStyle='#6b5a47';g.fillText('© Nón Lá',c.width-68,c.height-64);g.restore()}
 async function load(p){
  if(busy)return;busy=1;
  try{
-  cur=p;hist=[];lc=await linesFor(p);if(trace)lc=netMo(lc);lc.id='lines';
+  cur=p;hist=[];lc=await linesFor(p);if(trace)lc=netMo(lc);lc.id='lines';dauBQ(lc);
   pc=canvas(lc.width,lc.height);pc.id='paint';const g=ctx(pc);g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);
   const saved=await kv('get',khoa());
   if(saved)g.drawImage(await img(saved),0,0);
@@ -334,7 +336,7 @@ $('zout').onclick=()=>{zoom=Math.max(1,zoom-.5);applyZoom()};
 let dl=null;(async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
 $('save').onclick=async()=>{
  try{
-  const c=canvas(pc.width,pc.height),g=ctx(c);g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(pc,0,0);if(!trace)g.drawImage(lc,0,0);
+  const c=canvas(pc.width,pc.height),g=ctx(c);g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(pc,0,0);if(!trace)g.drawImage(lc,0,0);dauBQ(c);
   if(dl){const blob=await new Promise(r=>c.toBlob(r,'image/png'));await dl.save({filename:`tranh-${cur.id}.png`,data:blob});$('msg').textContent='Đã lưu ảnh';return}
   if(window.self===window.top){const a=document.createElement('a');a.href=c.toDataURL();a.download=`tranh-${cur.id}.png`;a.click();$('msg').textContent='Đã lưu ảnh';return}
   $('out').innerHTML=`<p>Nhấn giữ vào ảnh để lưu:</p><img alt="Tranh đã tô" src="${c.toDataURL()}">`;$('out').style.display='block';$('out').scrollIntoView();
