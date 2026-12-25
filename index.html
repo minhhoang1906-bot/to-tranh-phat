@@ -174,9 +174,9 @@ function phapluan(){
 }
 // Lời diễn ý theo Kinh Pháp Cú (không trích nguyên văn bản dịch)
 const PICS=[
- {id:'thichca',name:'Phật Thích Ca',img:'thich-ca.png',q:'Tâm dẫn đầu mọi việc. Giữ được tâm lành thì an vui theo ta như bóng theo hình.',src:'Ý kệ Pháp Cú 2'},
- {id:'quanam',name:'Quan Âm Bồ Tát',img:'quan-am.png',q:'Lấy không giận thắng giận, lấy điều lành thắng điều dữ.',src:'Ý kệ Pháp Cú 223'},
- {id:'dilac',name:'Phật Di Lặc',img:'di-lac.png',q:'Vui thay sống không oán thù giữa những người còn mang oán thù.',src:'Ý kệ Pháp Cú 197'},
+ {id:'thichca',name:'Phật Thích Ca',img:'thich-ca.png',chi:'thich-ca-chi.jpg',q:'Tâm dẫn đầu mọi việc. Giữ được tâm lành thì an vui theo ta như bóng theo hình.',src:'Ý kệ Pháp Cú 2'},
+ {id:'quanam',name:'Quan Âm Bồ Tát',img:'quan-am.png',chi:'quan-am-chi.jpg',q:'Lấy không giận thắng giận, lấy điều lành thắng điều dữ.',src:'Ý kệ Pháp Cú 223'},
+ {id:'dilac',name:'Phật Di Lặc',img:'di-lac.png',chi:'di-lac-chi.jpg',q:'Vui thay sống không oán thù giữa những người còn mang oán thù.',src:'Ý kệ Pháp Cú 197'},
  {id:'thien',name:'Phật thiền định',make:thien,q:'Không làm điều ác, siêng làm điều lành, giữ tâm trong sạch.',src:'Ý kệ Pháp Cú 183'},
  {id:'chandung',name:'Chân dung Phật',make:chandung,q:'Hận thù không dập tắt được hận thù. Chỉ lòng không oán mới làm được điều ấy.',src:'Ý kệ Pháp Cú 5'},
  {id:'sen',name:'Hoa sen',make:hoasen,q:'Thắng được chính mình là chiến thắng lớn hơn thắng cả ngàn người.',src:'Ý kệ Pháp Cú 103'},
@@ -196,7 +196,7 @@ async function kv(mode,key,val){
   t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>{$('msg').textContent='Máy không lưu được tiến độ';ok()}});
 }
 let cur,color=COLORS[0][1],zoom=1,hist=[],mode='fill',pc,lc,wall,mine=[],busy=0,trace=false;
-const khoa=()=>(trace?'trace:':'paint:')+cur.id;
+const khoa=()=>(trace?(cur.chi?'chi:':'trace:'):'paint:')+cur.id;
 const img=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const ctx=c=>c.getContext('2d',{willReadFrequently:true});
@@ -253,7 +253,11 @@ function themKinh(base,p){
  for(let i=0;i<wall.length;i++)wall[i]=d[i*4+3]>110?1:0;
  return c;
 }
-async function linesFor(p){return themKinh(await netTranh(p),p)}
+async function linesFor(p){return themKinh(trace&&p.chi?await chiTranh(p):await netTranh(p),p)}
+async function chiTranh(p){ // giữ nguyên độ đậm nhạt của nét chì, nền giấy thành trong suốt
+ const i=await img(p.chi),c=canvas(i.width,i.height);ctx(c).drawImage(i,0,0);
+ return toLines(Uint8Array.from(gray(c),v=>Math.min(255,Math.max(0,(236-v)*1.25))),c.width,c.height);
+}
 async function netTranh(p){
  if(p.make){
   const [vb,body]=p.make();
@@ -267,12 +271,12 @@ async function netTranh(p){
 let goc,mucMau={};
 function netMo(src){
  goc=src;mucMau={};
- const c=canvas(src.width,src.height);ctx(c).drawImage(src,0,0);c.style.opacity=.32;return c;
+ const c=canvas(src.width,src.height);ctx(c).drawImage(src,0,0);c.style.opacity=cur.chi?.28:.32;return c;
 }
 function muc(mau){
  if(!mucMau[mau]){
   const t=canvas(goc.width,goc.height),g=ctx(t);g.drawImage(goc,0,0);g.globalCompositeOperation='source-in';g.fillStyle=mau;g.fillRect(0,0,t.width,t.height);
-  const c=canvas(goc.width,goc.height),h=ctx(c);h.fillStyle='#fff';h.fillRect(0,0,c.width,c.height);h.drawImage(t,0,0);h.drawImage(t,0,0);
+  const c=canvas(goc.width,goc.height),h=ctx(c);h.fillStyle='#fff';h.fillRect(0,0,c.width,c.height);h.drawImage(t,0,0);if(!cur.chi)h.drawImage(t,0,0);
   mucMau={[mau]:ctx(pc).createPattern(c,'no-repeat')};
  }
  return mucMau[mau];
