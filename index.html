@@ -23,7 +23,7 @@ main{max-width:640px;margin:0 auto;padding:12px 12px 190px}
 h1{font-family:Georgia,serif;font-size:1.35rem;margin:4px 0 2px}
 header p{margin:0 0 10px;color:var(--mute);font-size:.88rem}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-#tabs button{flex:1 1 130px;font-size:.9rem}
+#tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}#tabs button{flex:0 0 96px;font-size:.75rem;padding:4px;line-height:1.2}#tabs img,#tabs svg{display:block;width:100%;height:110px;object-fit:contain;background:#fff;border-radius:6px}
 #stage{overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff;max-height:70vh;touch-action:manipulation}
 #wrap{position:relative;width:100%}#wrap canvas{display:block;width:100%;height:auto}#lines{position:absolute;left:0;top:0;pointer-events:none}#paint{cursor:pointer}#stage.pen #paint{touch-action:none;cursor:crosshair}
 .r{stroke:#4a3a2a;stroke-width:1.6;stroke-linejoin:round;cursor:pointer;fill:#fff}
@@ -41,12 +41,11 @@ footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:
 #picked{max-width:620px;margin:6px auto 0;font-size:.8rem;color:var(--mute);text-align:center}
 </style>
 <main>
-<header><h1>An Nhiên · Tô tranh Phật</h1><p>Không quảng cáo, không gói trả phí. Chọn màu rồi đổ màu hoặc vẽ cọ. Tranh gợi ý được tự tải về và chuyển thành nét.</p></header>
+<header><h1>An Nhiên · Tô tranh Phật</h1><p>Không quảng cáo, không gói trả phí. Chọn màu rồi đổ màu hoặc vẽ cọ. Mỗi ngày app gợi ý một tranh.</p></header>
+<div id="goiy" style="font-size:.85rem;color:var(--acc)"></div>
 <nav class="row" id="tabs"></nav>
 <div class="row">
-<button id="del" hidden>Bỏ tranh này</button>
 </div>
-<div class="row" id="sensrow" hidden><label style="flex:1;font-size:.9rem">Độ chi tiết nét <input type="range" id="sens" min="1" max="10" value="5" style="width:100%"></label></div>
 <div class="row">
 <button id="mfill" aria-pressed="true">🪣 Đổ màu</button>
 <button id="mpen" aria-pressed="false">🖌 Vẽ cọ</button>
@@ -60,11 +59,7 @@ footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:
 <div id="stage"></div>
 <div id="quote" aria-live="polite"></div>
 <div id="status" aria-live="polite"><span id="prog"></span><span id="msg"></span></div>
-<a id="src" hidden target="_blank" rel="noopener" style="font-size:.8rem;color:var(--mute)">Nguồn ảnh gốc (Wikimedia Commons)</a>
 <div id="out"></div>
-<h2 style="font-family:Georgia,serif;font-size:1.05rem;margin:14px 0 4px">Kho tranh gợi ý</h2>
-<div id="khomsg" style="font-size:.82rem;color:var(--mute)" aria-live="polite"></div>
-<div id="kho" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px"></div>
 
 </main>
 <footer><div id="pal"></div><div id="picked"></div></footer>
@@ -168,24 +163,13 @@ function phapluan(){
 }
 // Lời diễn ý theo Kinh Pháp Cú (không trích nguyên văn bản dịch)
 const PICS=[
- {id:'thien',name:'Phật thiền định',make:thien,q:'Tâm dẫn đầu mọi việc. Giữ được tâm lành thì an vui theo ta như bóng theo hình.',src:'Ý kệ Pháp Cú 2'},
+ {id:'thichca',name:'Phật Thích Ca',img:'thich-ca.png',q:'Tâm dẫn đầu mọi việc. Giữ được tâm lành thì an vui theo ta như bóng theo hình.',src:'Ý kệ Pháp Cú 2'},
+ {id:'quanam',name:'Quan Âm Bồ Tát',img:'quan-am.png',q:'Lấy không giận thắng giận, lấy điều lành thắng điều dữ.',src:'Ý kệ Pháp Cú 223'},
+ {id:'dilac',name:'Phật Di Lặc',img:'di-lac.png',q:'Vui thay sống không oán thù giữa những người còn mang oán thù.',src:'Ý kệ Pháp Cú 197'},
+ {id:'thien',name:'Phật thiền định',make:thien,q:'Không làm điều ác, siêng làm điều lành, giữ tâm trong sạch.',src:'Ý kệ Pháp Cú 183'},
  {id:'chandung',name:'Chân dung Phật',make:chandung,q:'Hận thù không dập tắt được hận thù. Chỉ lòng không oán mới làm được điều ấy.',src:'Ý kệ Pháp Cú 5'},
  {id:'sen',name:'Hoa sen',make:hoasen,q:'Thắng được chính mình là chiến thắng lớn hơn thắng cả ngàn người.',src:'Ý kệ Pháp Cú 103'},
  {id:'luan',name:'Bánh xe Pháp',make:phapluan,q:'Sức khỏe là món lợi lớn nhất, biết đủ là kho của quý nhất.',src:'Ý kệ Pháp Cú 204'}];
-// Lời dạy cho tranh trong kho (diễn ý theo Kinh Pháp Cú), mỗi tranh một câu
-const LOI=[
-[25,'Siêng năng và tự điều phục, người trí dựng cho mình hòn đảo không dòng lũ nào cuốn được.'],
-[35,'Tâm khó giữ và hay chạy theo ý muốn. Điều phục được tâm thì được an vui.'],
-[50,'Đừng soi lỗi người khác, hãy nhìn lại việc mình đã làm và chưa làm.'],
-[54,'Hương hoa không bay ngược gió, còn hương của người đức hạnh lan khắp mọi phương.'],
-[81,'Như tảng đá lớn không lay trước gió, người trí không dao động trước khen chê.'],
-[100,'Một lời có ích làm lòng người lắng lại hơn cả ngàn lời vô nghĩa.'],
-[122,'Đừng coi thường việc thiện nhỏ. Từng giọt nước rơi lâu ngày cũng đầy bình.'],
-[160,'Chính mình là chỗ nương tựa cho mình. Khéo tu sửa bản thân là có được chỗ tựa quý.'],
-[183,'Không làm điều ác, siêng làm điều lành, giữ tâm trong sạch.'],
-[223,'Lấy không giận thắng giận, lấy điều lành thắng điều dữ, lấy chân thật thắng dối gian.'],
-[197,'Vui thay sống không oán thù giữa những người còn mang oán thù.'],
-[82,'Như hồ sâu trong lặng, người trí nghe điều phải thì lòng thêm sáng yên.']];
 const COLORS=[['Vàng kim','#d9a62e'],['Vàng nghệ','#f2c14e'],['Vàng nhạt','#fbe7a1'],['Cam cà sa','#e07b24'],['Nâu đất','#8a5a2b'],['Đỏ son','#b8322a'],['Hồng sen','#e8839f'],['Hồng phấn','#f6c4d0'],['Tím','#7b5aa6'],['Xanh chàm','#24477a'],['Xanh trời','#7fb6d9'],['Xanh ngọc','#2f9c95'],['Xanh lá','#4f8a3c'],['Xanh mạ','#b5cf6b'],['Da sáng','#f8dcc0'],['Đen','#2b2420'],['Trắng (tẩy)','#ffffff']];
 
 const $=i=>document.getElementById(i), KEY='annhien.v1';
@@ -245,8 +229,8 @@ async function linesFor(p){
   const c=await svgCanvas(vb,body,'.r{stroke:#000;stroke-width:1.7;stroke-linejoin:round;fill:#fff}.d{fill:none;stroke:#000;stroke-width:1.9;stroke-linecap:round}');
   return toLines(Uint8Array.from(gray(c),v=>255-v),c.width,c.height);
  }
- const i=await img(p.src),c=canvas(i.width,i.height);ctx(c).drawImage(i,0,0);
- return toLines(photoMask(c,p.sens),c.width,c.height);
+ const i=await img(p.img),c=canvas(i.width,i.height);ctx(c).drawImage(i,0,0);
+ return toLines(Uint8Array.from(gray(c),v=>Math.min(255,Math.max(0,(245-v)*1.5))),c.width,c.height);
 }
 async function load(p){
  if(busy)return;busy=1;
@@ -263,9 +247,8 @@ async function load(p){
   const w=document.createElement('div');w.id='wrap';w.append(pc,lc);$('stage').replaceChildren(w);
   bind();applyZoom();progress();
   tabs();
-  $('del').hidden=$('sensrow').hidden=!!p.make;if(!p.make)$('sens').value=p.sens;
-  $('src').hidden=!p.page;if(p.page)$('src').href=p.page;
-  $('out').style.display='none';$('msg').textContent='';
+  
+    $('out').style.display='none';$('msg').textContent='';
  }catch(e){$('msg').textContent='Không mở được tranh này'}
  busy=0;
 }
@@ -276,9 +259,9 @@ function progress(){
  for(let i=0;i<wall.length;i+=7){if(wall[i])continue;all++;if(d[i*4]<250||d[i*4+1]<250||d[i*4+2]<250)done++}
  const p=all?Math.round(done/all*100):0;
  $('prog').textContent=`Đã tô khoảng ${p}%`;
- const l=cur.make?null:LOI[(cur.n-1)%LOI.length],q=l?{q:l[1],src:'Ý kệ Pháp Cú '+l[0]}:cur;
+ const q=cur;
  $('quote').style.display='block';
- $('quote').innerHTML=`“${q.q}”<small>${q.src}</small>`;
+ $('quote').innerHTML=`<b style="display:block;margin-bottom:4px">${q.name}</b>“${q.q}”<small>${q.src}</small>`;
  $('undo').disabled=!hist.length;
 }
 function fill(x,y){
@@ -310,54 +293,9 @@ $('undo').onclick=()=>{const h=hist.pop();if(h){ctx(pc).putImageData(h,0,0);keep
 // nút cần chạm 2 lần mới thực hiện
 function twice(id,warn,run){const b=$(id),t=b.textContent;let a=0;b.onclick=()=>{if(!a){b.textContent=warn;a=setTimeout(()=>{a=0;b.textContent=t},3000);return}clearTimeout(a);a=0;b.textContent=t;run()}}
 twice('clear','Chạm lần nữa để xóa',()=>{snap();const g=ctx(pc);g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);keep();progress()});
-twice('del','Chạm lần nữa để bỏ',async()=>{const id=cur.id;mine=mine.filter(p=>p.id!==id);await kv('put','mine',mine);await kv('del','paint:'+id);tabs();load(PICS[0])});
 function applyZoom(){$('wrap').style.width=zoom*100+'%'}
 $('zin').onclick=()=>{zoom=Math.min(3,zoom+.5);applyZoom()};
 $('zout').onclick=()=>{zoom=Math.max(1,zoom-.5);applyZoom()};
-// Gợi ý tự động: chỉ lấy ảnh Wikimedia Commons thuộc phạm vi công cộng / CC0
-// Butsuzō-zui: sách tượng Phật khắc gỗ của Nhật, nét đen rõ trên nền sáng
-const QUERIES=['Butsuzo-zui'];
-const API='https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=960&gsrsearch=';
-async function addPic(info,title){
- const blob=await (await fetch(info.thumburl)).blob(),url=URL.createObjectURL(blob);
- try{
-  const i=await img(url),k=1200/Math.max(i.width,i.height),c=canvas(Math.round(i.width*k),Math.round(i.height*k)),g=ctx(c);
-  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);
-  // bỏ ảnh chuyển ra quá trống hoặc quá rậm, khó tô
-  const light=gray(c).reduce((t,v)=>t+(v>150),0)/(c.width*c.height);
-  if(light<.65)return false; // chỉ lấy tranh nét, bỏ ảnh chụp và giấy tối
-  const m=photoMask(c,5),dens=m.reduce((t,v)=>t+(v>0),0)/m.length;
-  if(dens<.015||dens>.28)return false;
-  const w0=wall,t=canvas(160,Math.round(160*c.height/c.width)),tg=ctx(t);tg.fillStyle='#fff';tg.fillRect(0,0,t.width,t.height);tg.drawImage(toLines(m,c.width,c.height),0,0,t.width,t.height);wall=w0;
-  const n=mine.reduce((x,p)=>Math.max(x,p.n),0)+1;
-  mine.push({v:2,id:'kho'+Date.now(),n,key:title,name:'Tranh '+n,src:c.toDataURL('image/jpeg',.9),thumb:t.toDataURL('image/jpeg',.8),page:info.descriptionurl,sens:5});
-  await kv('put','mine',mine);tabs();return true;
- }finally{URL.revokeObjectURL(url)}
-}
-async function suggest(){
- const today=new Date().toDateString(),last=await kv('get','day'),seen=new Set(await kv('get','seen')||[]);
- // lần đầu lấy 9 tranh, mỗi ngày mới thêm 3 tranh, tối đa 30
- let need=Math.min(30-mine.length,mine.length<9?9-mine.length:(last===today?0:3));
- if(need<=0)return;
- $('khomsg').textContent='Đang tìm tranh mới…';
- let got=0,failed=0;
- for(const q of QUERIES){
-  if(got>=need)break;
-  let pages=[];
-  try{const j=await (await fetch(API+encodeURIComponent(q))).json();pages=Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index)}catch(e){failed++;continue}
-  for(const p of pages){
-   if(got>=need)break;
-   const i=p.imageinfo?.[0],lic=i?.extmetadata?.LicenseShortName?.value||'';
-   if(!i||seen.has(p.title)||!/^image\/(jpeg|png)$/.test(i.mime)||!/public domain|cc0|^pd/i.test(lic)||!/butsuz|仏像図彙/i.test(p.title))continue;
-   seen.add(p.title);
-   try{if(await addPic(i,p.title)){got++}}catch(e){}
-  }
- }
- await kv('put','seen',[...seen]);
- if(got)await kv('put','day',today);
- $('khomsg').textContent=got?`Đã lưu thêm ${got} tranh vào kho.`:failed===QUERIES.length?'Chưa tải được tranh gợi ý. Cần mạng, và bản xem trong claude.ai không tải được ảnh ngoài.':'Chưa có tranh mới phù hợp.';
-}
-$('sens').onchange=async e=>{cur.sens=+e.target.value;await kv('put','mine',mine);const h=hist;await load(cur);hist=h;progress()};
 let dl=null;(async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
 $('save').onclick=async()=>{
  try{
@@ -368,17 +306,18 @@ $('save').onclick=async()=>{
  }catch(e){$('msg').textContent='Chưa lưu được ảnh, bạn thử lại nhé'}
 };
 function tabs(){
- $('kho').replaceChildren(...mine.map(p=>{const b=document.createElement('button');b.style.padding='4px';b.setAttribute('aria-pressed',cur?.id===p.id);
-  const i=document.createElement('img');i.src=p.thumb;i.alt=p.name;i.style.cssText='width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:6px';
-  b.append(i,p.name);b.onclick=()=>{load(p);$('stage').scrollIntoView({behavior:'smooth'})};return b}));
- $('tabs').replaceChildren(...PICS.map(p=>{const b=document.createElement('button');b.textContent=p.name;b.dataset.id=p.id;b.setAttribute('aria-pressed',cur?.id===p.id);b.onclick=()=>load(p);return b}))}
+ $('tabs').replaceChildren(...PICS.map(p=>{const b=document.createElement('button');b.dataset.id=p.id;b.setAttribute('aria-pressed',cur?.id===p.id);
+  let t;if(p.img){t=document.createElement('img');t.src=p.img;t.alt=''}else{const [vb,body]=p.make(),d=document.createElement('div');d.innerHTML=`<svg viewBox="${vb}" aria-hidden="true">${body}</svg>`;t=d.firstChild}
+  b.append(t,p.name);b.onclick=()=>load(p);return b}));
+}
 function pick(el,name,c){color=c;[...$('pal').children].forEach(x=>x.setAttribute('aria-pressed',x===el));$('picked').textContent='Đang chọn: '+name}
 COLORS.forEach(([n,c])=>{const b=document.createElement('button');b.style.background=c;b.title=n;b.setAttribute('aria-label',n);b.onclick=()=>pick(b,n,c);$('pal').appendChild(b)});
 const lab=document.createElement('label');lab.title='Màu tự chọn';lab.innerHTML='<input type="color" id="custom" value="#c0582b" aria-label="Màu tự chọn">';$('pal').appendChild(lab);
 $('custom').oninput=e=>pick(lab,'Màu tự chọn',e.target.value);
 pick($('pal').firstChild,COLORS[0][0],color);
-kv('get','mine').then(async m=>{mine=(m||[]).filter(p=>p.v===2);
- if(mine.length!==(m||[]).length){for(const p of m)if(p.v!==2)await kv('del','paint:'+p.id);await kv('put','mine',mine);await kv('del','seen');await kv('del','day')}tabs();await load(PICS[0]);suggest()});
+const homNay=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)%3;
+$('goiy').textContent='Gợi ý hôm nay: '+PICS[homNay].name;
+tabs();load(PICS[homNay]);
 </script>
 </body>
 </html>
