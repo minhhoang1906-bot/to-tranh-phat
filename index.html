@@ -27,13 +27,13 @@ button:disabled{opacity:.4}
 </head>
 <body>
 <style>
-main{max-width:640px;margin:0 auto;padding:12px 12px 190px}
+main{max-width:640px;margin:0 auto;padding:12px 12px 130px}
 h1{font-family:Georgia,serif;font-size:1.35rem;margin:4px 0 2px}
 header p{margin:0 0 10px;color:var(--mute);font-size:.88rem}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 #tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}#tabs button{flex:0 0 96px;font-size:.75rem;padding:4px;line-height:1.2}#tabs img,#tabs svg{display:block;width:100%;height:110px;object-fit:contain;background:#fff;border-radius:6px}
-#stage{overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff;max-height:70vh;touch-action:manipulation}
-#wrap{position:relative;width:100%}#wrap canvas{display:block;width:100%;height:auto}#lines{position:absolute;left:0;top:0;pointer-events:none}#paint{cursor:pointer}#stage.pen #paint{touch-action:none;cursor:crosshair}
+#stage{overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff;touch-action:manipulation}
+#wrap{position:relative;width:100%;margin:0 auto}#wrap canvas{display:block;width:100%;height:auto}#lines{position:absolute;left:0;top:0;pointer-events:none}#paint{cursor:pointer}#stage.pen #paint{touch-action:none;cursor:crosshair}
 .r{stroke:#4a3a2a;stroke-width:1.6;stroke-linejoin:round;cursor:pointer;fill:#fff}
 .d{fill:none;stroke:#4a3a2a;stroke-width:1.8;stroke-linecap:round;pointer-events:none}
 #status{display:flex;justify-content:space-between;gap:8px;font-size:.85rem;color:var(--mute)}
@@ -41,12 +41,12 @@ header p{margin:0 0 10px;color:var(--mute);font-size:.88rem}
 #quote small{display:block;margin-top:6px;color:var(--mute);font-family:system-ui,sans-serif}
 #out{display:none;margin-top:10px}#out img{width:100%;border-radius:12px;border:1px solid var(--line)}
 footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
-#pal{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;max-width:620px;margin:0 auto}
+#pal{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;max-width:330px;margin:0 auto}
 #pal button,#pal label{min-height:0;aspect-ratio:1;border-radius:50%;padding:0;border:2px solid var(--line);position:relative;cursor:pointer}
 #pal [aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--acc)}
 #pal label{background:conic-gradient(red,#ff0,#0c0,#0cc,#00f,#f0f,red)}
 #pal input{opacity:0;width:100%;height:100%;cursor:pointer}
-#picked{max-width:620px;margin:6px auto 0;font-size:.8rem;color:var(--mute);text-align:center}
+#picked{max-width:620px;margin:3px auto 0;font-size:.72rem;color:var(--mute);text-align:center}
 </style>
 <main>
 <header><h1>An Nhiên · Tô tranh Phật</h1><p>Không quảng cáo, không gói trả phí. Chọn màu, bật nhạc, thả lỏng và tô từ tốn. Mỗi ngày app gợi ý một tranh.</p></header>
@@ -118,7 +118,10 @@ let nd={cur:'u0',ds:[{id:'u0',ten:'Bạn',xong:[]}]};
 const nguoiDung=()=>nd.ds.find(u=>u.id===nd.cur);
 const bac=n=>BAC.filter(b=>n>=b[0]).pop()[1];
 const luuND=()=>kv('put','nguoidung',JSON.stringify(nd));
-const sanSang=kv('get','nguoidung').then(v=>{if(v)nd=JSON.parse(v);veND()});
+const khoaLuot=u=>u.luot||(u.luot=u.xong.flatMap(x=>['paint:','trace:','chi:'].map(k=>k+x.id))); // lượt đã được cộng, chờ tô lại
+const sanSang=kv('get','nguoidung').then(v=>{if(v)nd=JSON.parse(v);nd.ds.forEach(khoaLuot);veND()});
+const daCong=()=>khoaLuot(nguoiDung()).includes((trace?(cur.chi?'chi:':'trace:'):'paint:')+cur.id);
+function nutXoa(){$('clear').textContent=daCong()?'🔁 Tô lại từ đầu':'Xóa hết'}
 const the=(t,txt,cls)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(cls)e.className=cls;return e};
 function veND(){
  const u=nguoiDung(),n=u.xong.length;
@@ -131,7 +134,8 @@ function veKho(){
  const ds=(tieu,dong)=>{const l=the('ul');dong.forEach(([t,c])=>l.append(the('li',t,c)));k.append(the('h2',tieu),l)};
  k.replaceChildren();
  ds('Công đức của '+u.ten,[[`${n} công đức · ${bac(n)}`,'dat'],[sau?`Còn ${sau[0]-n} công đức để đạt “${sau[1]}”`:'Đã đạt bậc cao nhất']]);
- ds('Tranh đã hoàn thành',n?u.xong.map(x=>[x.name+' · '+x.ngay]):[['Chưa có tranh nào']]);
+ const gop={};u.xong.forEach(x=>{const g=gop[x.id]||(gop[x.id]={name:x.name,n:0});g.n++;g.ngay=x.ngay});
+ ds('Tranh đã hoàn thành',n?Object.values(gop).map(g=>[`${g.name} · ${g.n} lượt · gần nhất ${g.ngay}`]):[['Chưa có tranh nào']]);
  ds('Đạo tràng trên máy này',[...nd.ds].sort((a,b)=>b.xong.length-a.xong.length).map(x=>[`${x.ten} · ${bac(x.xong.length)} · ${x.xong.length}`,x.id===nd.cur?'dat':'']));
  ds('Các bậc tu tập',BAC.map(([m,t])=>[`${t}: từ ${m} công đức`,t===bac(n)?'dat':'']));
  const i=the('input'),b=the('button','Đổi tên');i.value=u.ten;i.maxLength=30;i.setAttribute('aria-label','Tên của bạn');
@@ -140,9 +144,10 @@ function veKho(){
 }
 function thuong(p){
  const u=nguoiDung();
- if(p<(trace?DU.do:DU.to)||u.xong.some(x=>x.id===cur.id))return;
+ if(p<(trace?DU.do:DU.to)||daCong())return;
+ khoaLuot(u).push((trace?(cur.chi?'chi:':'trace:'):'paint:')+cur.id);hist=[];$('undo').disabled=true;
  const cu=bac(u.xong.length);
- u.xong.push({id:cur.id,name:cur.name,ngay:new Date().toLocaleDateString('vi-VN')});luuND();veND();
+ u.xong.push({id:cur.id,name:cur.name,ngay:new Date().toLocaleDateString('vi-VN')});luuND();veND();nutXoa();
  const moi=bac(u.xong.length);
  $('msg').textContent='🪷 +1 công đức'+(moi!==cu?` · Bạn đạt bậc “${moi}”`:'');
 }
@@ -226,7 +231,7 @@ function muc(mau){
  return mucMau[mau];
 }
 // dấu bản quyền: nhỏ, ở góc trên phải của tranh, tách xa câu kinh để không bị hiểu là tác giả câu nói
-function dauBQ(c){const g=ctx(c);g.save();g.globalCompositeOperation='source-over';g.font='18px Arial, sans-serif';g.textAlign='right';g.textBaseline='top';g.fillStyle='#9a8b78';g.fillText('© Nón Lá',c.width-14,12);g.restore()}
+function dauBQ(c){const g=ctx(c);g.save();g.globalCompositeOperation='source-over';g.font='18px Arial, sans-serif';g.wordSpacing='0px';g.letterSpacing='0px';g.textAlign='right';g.textBaseline='top';g.fillStyle='#9a8b78';g.fillText('© Nón Lá',c.width-14,12);g.restore()}
 async function load(p){
  if(busy)return;busy=1;
  try{
@@ -248,8 +253,8 @@ function progress(){
  const d=ctx(pc).getImageData(0,0,pc.width,pc.height).data;let all=0,done=0;
  for(let i=0;i<wall.length;i+=7){if(!!wall[i]!==trace)continue;all++;if(d[i*4]<250||d[i*4+1]<250||d[i*4+2]<250)done++}
  const p=all?Math.round(done/all*100):0;
- const co=nguoiDung().xong.some(x=>x.id===cur.id);
- $('prog').textContent=`Đã ${trace?'đồ':'tô'} khoảng ${p}% · ${co?'đã được tính công đức':'đạt '+(trace?DU.do:DU.to)+'% được +1 công đức'}`;
+ const co=daCong();nutXoa();
+ $('prog').textContent=`Đã ${trace?'đồ':'tô'} khoảng ${p}% · ${co?'đã cộng công đức, bấm “Tô lại từ đầu” để tô lượt mới':'đạt '+(trace?DU.do:DU.to)+'% được +1 công đức'}`;
  const q=cur;
  $('quote').style.display='block';
  $('quote').innerHTML=`<b style="display:block;margin-bottom:4px">${q.name}</b>“${q.q}”<small>${q.src}</small>`;
@@ -306,7 +311,7 @@ function bind(){
  pc.onpointermove=e=>{
   if(!tay.has(e.pointerId))return;tay.set(e.pointerId,[e.clientX,e.clientY]);
   if(hai){if(tay.size<2)return;const m=giua(),S=$('stage'),r=S.getBoundingClientRect(),z=Math.min(4,Math.max(1,zoom*m.d/cu.d)),k=z/zoom;
-   const x=(S.scrollLeft+cu.x-r.left)*k-(m.x-r.left),y=(S.scrollTop+cu.y-r.top)*k-(m.y-r.top);zoom=z;applyZoom();S.scrollLeft=x;S.scrollTop=y;cu=m;return}
+   const le=$('wrap').offsetLeft,cx=S.scrollLeft+cu.x-r.left-le,y=(S.scrollTop+cu.y-r.top)*k-(m.y-r.top);zoom=z;applyZoom();const x=cx*k+$('wrap').offsetLeft-(m.x-r.left);S.scrollLeft=x;S.scrollTop=y;cu=m;return}
   if(!last)return;const ev=e.getCoalescedEvents?.();(ev&&ev.length?ev:[e]).forEach(v=>toi(at2(v)))};
  pc.onpointerup=pc.onpointercancel=e=>{
   tay.delete(e.pointerId);
@@ -328,16 +333,21 @@ $('mkho').onclick=()=>{const m=$('kho').hidden;$('kho').hidden=!m;$('mkho').setA
 $('user').onchange=async()=>{
  if(busy){veND();return}
  let v=$('user').value;
- if(v==='+'){v='u'+Date.now();nd.ds.push({id:v,ten:'Người '+(nd.ds.length+1),xong:[]});if($('kho').hidden){$('kho').hidden=false;$('mkho').setAttribute('aria-pressed',true)}}
+ if(v==='+'){v='u'+Date.now();nd.ds.push({id:v,ten:'Người '+(nd.ds.length+1),xong:[],luot:[]});if($('kho').hidden){$('kho').hidden=false;$('mkho').setAttribute('aria-pressed',true)}}
  nd.cur=v;await luuND();veND();await load(cur);
 };
 $('mfill').onclick=()=>doiTo(false,'fill');$('mpen').onclick=()=>doiTo(false,'pen');$('mtrace').onclick=()=>doiTo(true,'pen');
 $('trong').onclick=()=>$('trong').setAttribute('aria-pressed',$('trong').getAttribute('aria-pressed')!=='true');
 $('undo').onclick=()=>{const h=hist.pop();if(h){ctx(pc).putImageData(h,0,0);keep();progress()}};
 // nút cần chạm 2 lần mới thực hiện
-function twice(id,warn,run){const b=$(id),t=b.textContent;let a=0;b.onclick=()=>{if(!a){b.textContent=warn;a=setTimeout(()=>{a=0;b.textContent=t},3000);return}clearTimeout(a);a=0;b.textContent=t;run()}}
-twice('clear','Chạm lần nữa để xóa',()=>{snap();const g=ctx(pc);g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);keep();progress()});
-function applyZoom(){$('wrap').style.width=zoom*100+'%'}
+function twice(id,warn,run){const b=$(id);let a=0,t;b.onclick=()=>{if(!a){t=b.textContent;b.textContent=warn;a=setTimeout(()=>{a=0;b.textContent=t},3000);return}clearTimeout(a);a=0;b.textContent=t;run()}}
+twice('clear','Chạm lần nữa để xóa',()=>{const u=nguoiDung(),k=(trace?(cur.chi?'chi:':'trace:'):'paint:')+cur.id;
+ if(daCong()){u.luot=u.luot.filter(x=>x!==k);hist=[];luuND();$('msg').textContent=''}else snap();const g=ctx(pc);g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);keep();progress()});
+function applyZoom(){
+ const S=$('stage'),cao=Math.max(320,innerHeight-document.querySelector('footer').offsetHeight-16);S.style.maxHeight=cao+'px';
+ if(!pc)return;const vua=Math.min(S.parentElement.clientWidth-26,(cao-2)*pc.width/pc.height);$('wrap').style.width=vua*zoom+'px';
+}
+addEventListener('resize',applyZoom);
 $('zin').onclick=()=>{zoom=Math.min(4,zoom+.5);applyZoom()};
 $('zout').onclick=()=>{zoom=Math.max(1,zoom-.5);applyZoom()};
 let dl=null;(async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
