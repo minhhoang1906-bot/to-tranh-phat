@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An Nhiên - Tô Tranh Phật</title>
+<meta name="claude:search" content="Ứng dụng tô và vẽ tranh Phật giáo bằng tiếng Việt: đổ màu, vẽ cọ, hoặc có kho tranh gợi ý tự chuyển từ ảnh công cộng. Có tranh Phật thiền trên đài sen, chân dung Phật, hoa sen và bánh xe Pháp, kèm lời ý theo kinh Pháp Cú.">
+<style>
+:root{--bg:#f6f0e4;--card:#fffdf8;--ink:#3b2f24;--mute:#7c6b58;--line:#e2d5bd;--acc:#9a5b13}
+@media (prefers-color-scheme:dark){:root{--bg:#1e1914;--card:#2a231c;--ink:#f0e6d6;--mute:#b7a58d;--line:#453a2e;--acc:#e0a64e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;line-height:1.45}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:42px}
+button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc);font-weight:600}
+button:disabled{opacity:.4}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:640px;margin:0 auto;padding:12px 12px 190px}
+h1{font-family:Georgia,serif;font-size:1.35rem;margin:4px 0 2px}
+header p{margin:0 0 10px;color:var(--mute);font-size:.88rem}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#tabs button{flex:1 1 130px;font-size:.9rem}
+#stage{overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff;max-height:70vh;touch-action:manipulation}
+#wrap{position:relative;width:100%}#wrap canvas{display:block;width:100%;height:auto}#lines{position:absolute;left:0;top:0;pointer-events:none}#paint{cursor:pointer}#stage.pen #paint{touch-action:none;cursor:crosshair}
+.r{stroke:#4a3a2a;stroke-width:1.6;stroke-linejoin:round;cursor:pointer;fill:#fff}
+.d{fill:none;stroke:#4a3a2a;stroke-width:1.8;stroke-linecap:round;pointer-events:none}
+#status{display:flex;justify-content:space-between;gap:8px;font-size:.85rem;color:var(--mute)}
+#quote{display:none;margin:10px 0;padding:14px 16px;background:var(--card);border:1px solid var(--acc);border-radius:14px;font-family:Georgia,serif}
+#quote small{display:block;margin-top:6px;color:var(--mute);font-family:system-ui,sans-serif}
+#out{display:none;margin-top:10px}#out img{width:100%;border-radius:12px;border:1px solid var(--line)}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+#pal{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;max-width:620px;margin:0 auto}
+#pal button,#pal label{min-height:0;aspect-ratio:1;border-radius:50%;padding:0;border:2px solid var(--line);position:relative;cursor:pointer}
+#pal [aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--acc)}
+#pal label{background:conic-gradient(red,#ff0,#0c0,#0cc,#00f,#f0f,red)}
+#pal input{opacity:0;width:100%;height:100%;cursor:pointer}
+#picked{max-width:620px;margin:6px auto 0;font-size:.8rem;color:var(--mute);text-align:center}
+</style>
+<main>
+<header><h1>An Nhiên · Tô tranh Phật</h1><p>Không quảng cáo, không gói trả phí. Chọn màu rồi đổ màu hoặc vẽ cọ. Tranh gợi ý được tự tải về và chuyển thành nét.</p></header>
+<nav class="row" id="tabs"></nav>
+<div class="row">
+<button id="del" hidden>Bỏ tranh này</button>
+</div>
+<div class="row" id="sensrow" hidden><label style="flex:1;font-size:.9rem">Độ chi tiết nét <input type="range" id="sens" min="1" max="10" value="5" style="width:100%"></label></div>
+<div class="row">
+<button id="mfill" aria-pressed="true">🪣 Đổ màu</button>
+<button id="mpen" aria-pressed="false">🖌 Vẽ cọ</button>
+<select id="size" aria-label="Cỡ cọ" style="font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px"><option value="8">Nét nhỏ</option><option value="20" selected>Nét vừa</option><option value="46">Nét to</option></select>
+<button id="undo">↶ Hoàn tác</button>
+<button id="zin" aria-label="Phóng to">＋ To</button>
+<button id="zout" aria-label="Thu nhỏ">－ Nhỏ</button>
+<button id="clear">Xóa hết</button>
+<button id="save">Lưu ảnh</button>
+</div>
+<div id="stage"></div>
+<div id="quote" aria-live="polite"></div>
+<div id="status" aria-live="polite"><span id="prog"></span><span id="msg"></span></div>
+<a id="src" hidden target="_blank" rel="noopener" style="font-size:.8rem;color:var(--mute)">Nguồn ảnh gốc (Wikimedia Commons)</a>
+<div id="out"></div>
+<h2 style="font-family:Georgia,serif;font-size:1.05rem;margin:14px 0 4px">Kho tranh gợi ý</h2>
+<div id="khomsg" style="font-size:.82rem;color:var(--mute)" aria-live="polite"></div>
+<div id="kho" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px"></div>
+
+</main>
+<footer><div id="pal"></div><div id="picked"></div></footer>
+<script>
+const f=n=>Math.round(n*10)/10;
+const R=d=>`<path class="r" d="${d}"/>`, D=d=>`<path class="d" d="${d}"/>`;
+const circ=(x,y,r)=>R(`M${f(x-r)} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`);
+const ell=(x,y,a,b)=>R(`M${x-a} ${y}a${a} ${b} 0 1 0 ${2*a} 0a${a} ${b} 0 1 0 ${-2*a} 0Z`);
+const pt=(x,y,r,a)=>{const t=(a-90)*Math.PI/180;return `${f(x+r*Math.cos(t))} ${f(y+r*Math.sin(t))}`};
+// cánh hoa hướng tâm: gốc bán kính r0, đỉnh r1, góc a, nửa bề rộng w
+const petal=(x,y,r0,r1,a,w)=>R(`M${pt(x,y,r0,a-w)}Q${pt(x,y,(r0+r1)*.56,a-w*1.15)} ${pt(x,y,r1,a)}Q${pt(x,y,(r0+r1)*.56,a+w*1.15)} ${pt(x,y,r0,a+w)}Z`);
+const ring=(x,y,r0,r1,n,w,o=0)=>Array.from({length:n},(_,i)=>petal(x,y,r0,r1,o+i*360/n,w||180/n)).join('');
+const leaf=(x,y,w,h)=>R(`M${x} ${y-h}C${x+w*.15} ${y-h*.75} ${x+w} ${y-h*.7} ${x+w} ${y}C${x+w} ${y+h*.6} ${x+w*.3} ${y+h*.7} ${x} ${y+h}C${x-w*.3} ${y+h*.7} ${x-w} ${y+h*.6} ${x-w} ${y}C${x-w} ${y-h*.7} ${x-w*.15} ${y-h*.75} ${x} ${y-h}Z`);
+const lotusPetal=(x,y,w,h,tilt=0)=>`<g transform="rotate(${tilt} ${x} ${y})">`+
+ R(`M${x} ${y}C${x-w} ${y-h*.15} ${x-w} ${y-h*.6} ${x} ${y-h}C${x+w} ${y-h*.6} ${x+w} ${y-h*.15} ${x} ${y}Z`)+
+ R(`M${x} ${y-h*.08}C${x-w*.45} ${y-h*.25} ${x-w*.4} ${y-h*.55} ${x} ${y-h*.76}C${x+w*.4} ${y-h*.55} ${x+w*.45} ${y-h*.25} ${x} ${y-h*.08}Z`)+`</g>`;
+
+// Đầu Phật: tâm (x,y), tỉ lệ s
+function head(x,y,s){
+ const g=[
+  R('M-70-12C-90-6-86 46-70 70Q-60 82-55 66Q-50 30-55-6Z'),
+  R('M70-12C90-6 86 46 70 70Q60 82 55 66Q50 30 55-6Z'),
+  R('M-13-100Q-18-124 0-146Q18-124 13-100Z'),
+  ell(0,-84,34,27),
+  R('M-64-8C-70-62-38-84 0-84S70-62 64-8C64 46 32 78 0 78S-64 46-64-8Z'),
+  R('M-64-8C-70-62-38-84 0-84S70-62 64-8Q50-34 26-40Q10-42 0-34Q-10-42-26-40Q-50-34-64-8Z'),
+  circ(0,-23,5),
+  D('M-46-13Q-28-27-8-13M8-13Q28-27 46-13'),
+  D('M-42 3Q-27 15-12 3M12 3Q27 15 42 3M-42 3Q-27-3-12 3M12 3Q27-3 42 3'),
+  D('M-4-10Q-3 14-11 27Q0 33 11 27Q3 14 4-10'),
+  R('M-22 46Q-10 38 0 43Q10 38 22 46Q10 49 0 47Q-10 49-22 46Z'),
+  R('M-22 46Q-10 49 0 47Q10 49 22 46Q12 61 0 61Q-12 61-22 46Z'),
+  D('M-55-30q7-8 14 0q7-8 14 0q7-8 14 0M13-30q7-8 14 0q7-8 14 0q7-8 14 0M-42-50q7-8 14 0q7-8 14 0q7-8 14 0q7-8 14 0q7-8 14 0q7-8 14 0M-28-68q7-8 14 0q7-8 14 0q7-8 14 0q7-8 14 0M-21-94q7-8 14 0q7-8 14 0q7-8 14 0')
+ ].join('');
+ return `<g transform="translate(${x} ${y}) scale(${s})">${g}</g>`;
+}
+
+function thien(){
+ let s=R('M10 10H590V750H10Z');
+ s+=ring(300,330,235,278,24,6)+circ(300,330,240)+ring(300,330,196,234,32)+circ(300,330,196);
+ s+=circ(300,205,126)+ring(300,205,92,122,20)+circ(300,205,92);
+ // cổ, thân, cà sa
+ s+=R('M272 250H328V312H272Z')+D('M276 286Q300 296 324 286M276 299Q300 309 324 299');
+ s+=R('M272 298Q230 312 196 330Q168 356 164 420L190 520H410L436 420Q432 356 404 330Q370 312 328 298Q314 330 300 330T272 298Z');
+ s+=R('M328 298Q370 312 404 330Q432 356 436 420L410 520H244Q240 440 328 298Z');
+ s+=R('M328 298L346 304Q272 420 268 520H244Q240 440 328 298Z');
+ s+=D('M362 316Q300 420 300 515M392 328Q340 420 336 515M418 352Q384 430 374 515');
+ // cánh tay
+ s+=R('M196 330Q150 362 140 440Q132 500 150 540Q200 560 252 544L250 514Q205 516 188 502Q196 430 222 380Q214 345 196 330Z');
+ s+=R('M404 330Q450 362 460 440Q468 500 450 540Q400 560 348 544L350 514Q395 516 412 502Q404 430 378 380Q386 345 404 330Z');
+ // chân kiết già
+ s+=R('M150 520Q92 540 86 576Q84 610 140 614H460Q516 610 514 576Q508 540 450 520Q380 548 300 548T150 520Z');
+ s+=R('M108 586Q180 540 300 572Q260 608 160 610Q112 608 108 586Z');
+ s+=R('M492 586Q420 540 300 572Q340 608 440 610Q488 608 492 586Z');
+ s+=R('M264 548Q300 594 336 548L352 610Q300 628 248 610Z');
+ // hai tay thiền định
+ s+=R('M250 514Q270 500 300 512Q330 500 350 514L348 544Q300 570 252 544Z');
+ s+=R('M258 534Q280 520 320 530Q332 540 318 548Q284 556 258 534Z')+D('M300 512Q282 492 300 488Q318 492 300 512');
+ s+=head(300,202,1);
+ // đài sen
+ s+=ell(300,628,232,24);
+ for(let i=0;i<8;i++)s+=lotusPetal(92+i*59.4,690,36,62,(i-3.5)*5);
+ for(let i=0;i<9;i++)s+=lotusPetal(62+i*59.5,724,34,54,180+(i-4)*-3).replace(/rotate\(([-\d.]+) ([\d.]+) ([\d.]+)\)/,(m,a,x)=>`rotate(${a} ${x} 697)`);
+ s+=R('M56 724H544V744H56Z');
+ return ['0 0 600 760',s];
+}
+function chandung(){
+ let s=R('M10 10H590V750H10Z');
+ s+=R('M300 22C330 110 560 150 560 370C560 540 440 640 340 660Q310 670 300 700Q290 670 260 660C160 640 40 540 40 370C40 150 270 110 300 22Z');
+ s+=D('M300 40V660M300 140Q390 170 500 160M300 140Q210 170 100 160M300 260Q430 280 548 300M300 260Q170 280 52 300M300 400Q420 420 540 455M300 400Q180 420 60 455M300 530Q370 550 462 590M300 530Q230 550 138 590');
+ s+=ring(300,350,190,235,28)+circ(300,350,192)+ring(300,350,158,190,36)+circ(300,350,158);
+ s+=R('M258 440H342V540H258Z')+D('M262 490Q300 506 338 490M262 510Q300 526 338 510');
+ s+=R('M258 522Q170 540 110 590Q70 640 60 720H540Q530 640 490 590Q430 540 342 522Q330 580 300 580T258 522Z');
+ s+=R('M342 522Q430 540 490 590Q530 640 540 720H210Q220 620 342 522Z')+R('M342 522L370 530Q260 610 244 720H210Q220 620 342 522Z');
+ s+=D('M400 545Q310 620 300 715M450 575Q380 640 370 715M495 615Q450 670 445 715');
+ s+=head(300,345,1.65);
+ return ['0 0 600 760',s];
+}
+function hoasen(){
+ let s=R('M10 10H590V750H10Z')+circ(300,300,230)+ring(300,300,188,230,30)+circ(300,300,188);
+ s+=R('M290 500Q270 620 296 750H320Q296 620 312 500Z');
+ s+=ell(140,610,115,48)+D('M140 610L45 590M140 610L80 648M140 610L200 650M140 610L240 595M140 610L130 565');
+ s+=ell(462,660,110,46)+D('M462 660L370 645M462 660L400 695M462 660L520 698M462 660L560 645M462 660L455 615');
+ [[-80,170],[80,170],[-55,230],[55,230],[-28,280],[28,280],[0,320]].forEach(([a,h])=>s+=lotusPetal(300,500,a?70:80,h,a));
+ [[-68,150],[68,150],[-35,170],[35,170],[0,180]].forEach(([a,h])=>s+=lotusPetal(300,512,56,h,a));
+ s+=R('M200 505Q300 560 400 505Q360 545 300 545T200 505Z');
+ s+=R('M10 706Q80 686 150 706T290 706T430 706T590 706V750H10Z')+R('M10 728Q80 712 150 728T290 728T430 728T590 728V750H10Z');
+ return ['0 0 600 760',s];
+}
+function phapluan(){
+ const c=300,y=380;
+ let s=R('M10 10H590V750H10Z')+ring(c,y,240,285,32)+circ(c,y,248)+ring(c,y,214,248,48)+circ(c,y,216)+circ(c,y,190);
+ s+=circ(c,y,160);
+ for(let i=0;i<8;i++){const a=i*45;
+  s+=R(`M${pt(c,y,66,a-6)}Q${pt(c,y,112,a-13)} ${pt(c,y,160,a-3)}L${pt(c,y,160,a+3)}Q${pt(c,y,112,a+13)} ${pt(c,y,66,a+6)}Z`);
+  s+=circ(+pt(c,y,203,a).split(' ')[0],+pt(c,y,203,a).split(' ')[1],11);}
+ s+=circ(c,y,70)+ring(c,y,30,68,12)+circ(c,y,32);
+ for(let i=0;i<3;i++)s+=R(`M${c} ${y}Q${pt(c,y,30,i*120+10)} ${pt(c,y,28,i*120+55)}A28 28 0 0 1 ${pt(c,y,28,i*120+175)}Q${pt(c,y,18,i*120+130)} ${c} ${y}Z`);
+ [[65,75],[535,75],[65,685],[535,685]].forEach(([x,yy])=>s+=ring(x,yy,14,50,8)+circ(x,yy,16));
+ return ['0 0 600 760',s];
+}
+// Lời diễn ý theo Kinh Pháp Cú (không trích nguyên văn bản dịch)
+const PICS=[
+ {id:'thien',name:'Phật thiền định',make:thien,q:'Tâm dẫn đầu mọi việc. Giữ được tâm lành thì an vui theo ta như bóng theo hình.',src:'Ý kệ Pháp Cú 2'},
+ {id:'chandung',name:'Chân dung Phật',make:chandung,q:'Hận thù không dập tắt được hận thù. Chỉ lòng không oán mới làm được điều ấy.',src:'Ý kệ Pháp Cú 5'},
+ {id:'sen',name:'Hoa sen',make:hoasen,q:'Thắng được chính mình là chiến thắng lớn hơn thắng cả ngàn người.',src:'Ý kệ Pháp Cú 103'},
+ {id:'luan',name:'Bánh xe Pháp',make:phapluan,q:'Sức khỏe là món lợi lớn nhất, biết đủ là kho của quý nhất.',src:'Ý kệ Pháp Cú 204'}];
+// Lời dạy cho tranh trong kho (diễn ý theo Kinh Pháp Cú), mỗi tranh một câu
+const LOI=[
+[25,'Siêng năng và tự điều phục, người trí dựng cho mình hòn đảo không dòng lũ nào cuốn được.'],
+[35,'Tâm khó giữ và hay chạy theo ý muốn. Điều phục được tâm thì được an vui.'],
+[50,'Đừng soi lỗi người khác, hãy nhìn lại việc mình đã làm và chưa làm.'],
+[54,'Hương hoa không bay ngược gió, còn hương của người đức hạnh lan khắp mọi phương.'],
+[81,'Như tảng đá lớn không lay trước gió, người trí không dao động trước khen chê.'],
+[100,'Một lời có ích làm lòng người lắng lại hơn cả ngàn lời vô nghĩa.'],
+[122,'Đừng coi thường việc thiện nhỏ. Từng giọt nước rơi lâu ngày cũng đầy bình.'],
+[160,'Chính mình là chỗ nương tựa cho mình. Khéo tu sửa bản thân là có được chỗ tựa quý.'],
+[183,'Không làm điều ác, siêng làm điều lành, giữ tâm trong sạch.'],
+[223,'Lấy không giận thắng giận, lấy điều lành thắng điều dữ, lấy chân thật thắng dối gian.'],
+[197,'Vui thay sống không oán thù giữa những người còn mang oán thù.'],
+[82,'Như hồ sâu trong lặng, người trí nghe điều phải thì lòng thêm sáng yên.']];
+const COLORS=[['Vàng kim','#d9a62e'],['Vàng nghệ','#f2c14e'],['Vàng nhạt','#fbe7a1'],['Cam cà sa','#e07b24'],['Nâu đất','#8a5a2b'],['Đỏ son','#b8322a'],['Hồng sen','#e8839f'],['Hồng phấn','#f6c4d0'],['Tím','#7b5aa6'],['Xanh chàm','#24477a'],['Xanh trời','#7fb6d9'],['Xanh ngọc','#2f9c95'],['Xanh lá','#4f8a3c'],['Xanh mạ','#b5cf6b'],['Da sáng','#f8dcc0'],['Đen','#2b2420'],['Trắng (tẩy)','#ffffff']];
+
+const $=i=>document.getElementById(i), KEY='annhien.v1';
+let old={};try{old=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+// kho lưu trên máy (IndexedDB); không dùng được thì giữ tạm trong bộ nhớ
+const mem=new Map();
+const DB=new Promise(ok=>{try{const q=indexedDB.open('annhien',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)}catch(e){ok(null)}});
+async function kv(mode,key,val){
+ const db=await DB;
+ if(!db){if(mode==='put')mem.set(key,val);if(mode==='del')mem.delete(key);return mem.get(key)}
+ return new Promise(ok=>{const t=db.transaction('kv',mode==='get'?'readonly':'readwrite'),st=t.objectStore('kv');
+  const q=mode==='put'?st.put(val,key):mode==='del'?st.delete(key):st.get(key);
+  t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>{$('msg').textContent='Máy không lưu được tiến độ';ok()}});
+}
+let cur,color=COLORS[0][1],zoom=1,hist=[],mode='fill',pc,lc,wall,mine=[],busy=0;
+const img=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const ctx=c=>c.getContext('2d',{willReadFrequently:true});
+
+async function svgCanvas(vb,body,css){
+ const s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="1000" height="1267"><style>${css}</style>${body}</svg>`;
+ const c=canvas(1000,1267);ctx(c).drawImage(await img('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)),0,0,1000,1267);return c;
+}
+// ảnh đen/trắng -> lớp nét trong suốt + mặt nạ tường cho đổ màu
+function toLines(mask,w,h){
+ const c=canvas(w,h),g=ctx(c),d=g.createImageData(w,h);wall=new Uint8Array(w*h);
+ for(let i=0;i<w*h;i++){const a=mask[i];if(a){d.data.set([58,44,32,a],i*4)}wall[i]=a>110?1:0}
+ g.putImageData(d,0,0);return c;
+}
+function gray(c){
+ const d=ctx(c).getImageData(0,0,c.width,c.height).data,o=new Float32Array(c.width*c.height);
+ for(let i=0;i<o.length;i++)o[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];return o;
+}
+function boxMean(a,w,h,r){
+ const S=new Float64Array((w+1)*(h+1)),o=new Float32Array(w*h);
+ for(let y=0;y<h;y++){let row=0;for(let x=0;x<w;x++){row+=a[y*w+x];S[(y+1)*(w+1)+x+1]=S[y*(w+1)+x+1]+row}}
+ for(let y=0;y<h;y++){const y0=Math.max(0,y-r),y1=Math.min(h,y+r+1);for(let x=0;x<w;x++){const x0=Math.max(0,x-r),x1=Math.min(w,x+r+1);
+  o[y*w+x]=(S[y1*(w+1)+x1]-S[y0*(w+1)+x1]-S[y1*(w+1)+x0]+S[y0*(w+1)+x0])/((x1-x0)*(y1-y0))}}
+ return o;
+}
+function photoMask(c,sens){
+ const w=c.width,h=c.height,g=gray(c),n=w*h;
+ let light=0;for(let i=0;i<n;i++)if(g[i]>225)light++;
+ const m=new Uint8Array(n);
+ if(light/n>.7){const T=130+sens*12;for(let i=0;i<n;i++)if(g[i]<T)m[i]=255}  // ảnh vốn là tranh nét
+ else{const s=boxMean(g,w,h,1),big=boxMean(g,w,h,9),C=20-sens*1.7;for(let i=0;i<n;i++)if(s[i]<big[i]-C)m[i]=255}
+ // bỏ các chấm li ti
+ const seen=new Uint8Array(n),min=70-sens*5;
+ for(let i=0;i<n;i++){if(!m[i]||seen[i])continue;const q=[i];seen[i]=1;
+  for(let k=0;k<q.length;k++){const p=q[k],x=p%w;for(const t of[x?p-1:-1,x<w-1?p+1:-1,p-w,p+w])if(t>=0&&t<n&&m[t]&&!seen[t]){seen[t]=1;q.push(t)}}
+  if(q.length<min)q.forEach(p=>m[p]=0)}
+ return m;
+}
+async function linesFor(p){
+ if(p.make){
+  const [vb,body]=p.make();
+  const c=await svgCanvas(vb,body,'.r{stroke:#000;stroke-width:1.7;stroke-linejoin:round;fill:#fff}.d{fill:none;stroke:#000;stroke-width:1.9;stroke-linecap:round}');
+  return toLines(Uint8Array.from(gray(c),v=>255-v),c.width,c.height);
+ }
+ const i=await img(p.src),c=canvas(i.width,i.height);ctx(c).drawImage(i,0,0);
+ return toLines(photoMask(c,p.sens),c.width,c.height);
+}
+async function load(p){
+ if(busy)return;busy=1;
+ try{
+  cur=p;hist=[];lc=await linesFor(p);lc.id='lines';
+  pc=canvas(lc.width,lc.height);pc.id='paint';const g=ctx(pc);g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);
+  const saved=await kv('get','paint:'+p.id);
+  if(saved)g.drawImage(await img(saved),0,0);
+  else if(p.make&&old[p.id]){ // chuyển tiến độ đã tô ở bản trước
+   const [vb,body]=p.make(),d=document.createElement('div');d.innerHTML=`<svg>${body}</svg>`;
+   d.querySelectorAll('.r').forEach((e,i)=>{if(old[p.id][i])e.setAttribute('style','fill:'+old[p.id][i])});
+   g.drawImage(await svgCanvas(vb,d.firstChild.innerHTML,'.r{fill:#fff;stroke:none}.d{display:none}'),0,0);
+  }
+  const w=document.createElement('div');w.id='wrap';w.append(pc,lc);$('stage').replaceChildren(w);
+  bind();applyZoom();progress();
+  tabs();
+  $('del').hidden=$('sensrow').hidden=!!p.make;if(!p.make)$('sens').value=p.sens;
+  $('src').hidden=!p.page;if(p.page)$('src').href=p.page;
+  $('out').style.display='none';$('msg').textContent='';
+ }catch(e){$('msg').textContent='Không mở được tranh này'}
+ busy=0;
+}
+const keep=()=>kv('put','paint:'+cur.id,pc.toDataURL('image/png'));
+function snap(){hist.push(ctx(pc).getImageData(0,0,pc.width,pc.height));if(hist.length>12)hist.shift()}
+function progress(){
+ const d=ctx(pc).getImageData(0,0,pc.width,pc.height).data;let all=0,done=0;
+ for(let i=0;i<wall.length;i+=7){if(wall[i])continue;all++;if(d[i*4]<250||d[i*4+1]<250||d[i*4+2]<250)done++}
+ const p=all?Math.round(done/all*100):0;
+ $('prog').textContent=`Đã tô khoảng ${p}%`;
+ const l=cur.make?null:LOI[(cur.n-1)%LOI.length],q=l?{q:l[1],src:'Ý kệ Pháp Cú '+l[0]}:cur;
+ $('quote').style.display='block';
+ $('quote').innerHTML=`“${q.q}”<small>${q.src}</small>`;
+ $('undo').disabled=!hist.length;
+}
+function fill(x,y){
+ const w=pc.width,h=pc.height,n=w*h,s=y*w+x;
+ if(wall[s])return;
+ const g=ctx(pc),im=g.getImageData(0,0,w,h),d=im.data,rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
+ const seen=new Uint8Array(n),q=[s];seen[s]=1;
+ for(let k=0;k<q.length;k++){const p=q[k],cx=p%w;
+  for(const t of[cx?p-1:-1,cx<w-1?p+1:-1,p-w,p+w])if(t>=0&&t<n&&!seen[t]&&!wall[t]){seen[t]=1;q.push(t)}}
+ // lấn 2px xuống dưới nét để không hở viền trắng
+ let edge=q;
+ for(let r=0;r<2;r++){const next=[];for(const p of edge)for(const t of[p-1,p+1,p-w,p+w])if(t>=0&&t<n&&!seen[t]&&wall[t]){seen[t]=1;next.push(t);q.push(t)}edge=next}
+ snap();
+ for(const p of q){d[p*4]=rgb[0];d[p*4+1]=rgb[1];d[p*4+2]=rgb[2];d[p*4+3]=255}
+ g.putImageData(im,0,0);keep();progress();
+}
+const at=e=>{const r=pc.getBoundingClientRect();return[Math.max(0,Math.min(pc.width-1,Math.floor((e.clientX-r.left)*pc.width/r.width))),Math.max(0,Math.min(pc.height-1,Math.floor((e.clientY-r.top)*pc.height/r.height)))]};
+function bind(){
+ let last=null;
+ pc.onclick=e=>{if(mode==='fill')fill(...at(e))};
+ const line=(a,b)=>{const g=ctx(pc);g.strokeStyle=color;g.lineWidth=+$('size').value;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(...a);g.lineTo(b[0]+.01,b[1]);g.stroke()};
+ pc.onpointerdown=e=>{if(mode!=='pen'||!e.isPrimary)return;pc.setPointerCapture(e.pointerId);snap();last=at(e);line(last,last)};
+ pc.onpointermove=e=>{if(!last||!e.isPrimary)return;const p=at(e);line(last,p);last=p};
+ pc.onpointerup=pc.onpointercancel=()=>{if(!last)return;last=null;keep();progress()};
+}
+function setMode(m){mode=m;$('mfill').setAttribute('aria-pressed',m==='fill');$('mpen').setAttribute('aria-pressed',m==='pen');$('stage').classList.toggle('pen',m==='pen')}
+$('mfill').onclick=()=>setMode('fill');$('mpen').onclick=()=>setMode('pen');
+$('undo').onclick=()=>{const h=hist.pop();if(h){ctx(pc).putImageData(h,0,0);keep();progress()}};
+// nút cần chạm 2 lần mới thực hiện
+function twice(id,warn,run){const b=$(id),t=b.textContent;let a=0;b.onclick=()=>{if(!a){b.textContent=warn;a=setTimeout(()=>{a=0;b.textContent=t},3000);return}clearTimeout(a);a=0;b.textContent=t;run()}}
+twice('clear','Chạm lần nữa để xóa',()=>{snap();const g=ctx(pc);g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);keep();progress()});
+twice('del','Chạm lần nữa để bỏ',async()=>{const id=cur.id;mine=mine.filter(p=>p.id!==id);await kv('put','mine',mine);await kv('del','paint:'+id);tabs();load(PICS[0])});
+function applyZoom(){$('wrap').style.width=zoom*100+'%'}
+$('zin').onclick=()=>{zoom=Math.min(3,zoom+.5);applyZoom()};
+$('zout').onclick=()=>{zoom=Math.max(1,zoom-.5);applyZoom()};
+// Gợi ý tự động: chỉ lấy ảnh Wikimedia Commons thuộc phạm vi công cộng / CC0
+const QUERIES=['buddha line drawing','buddha drawing','bodhisattva drawing','guanyin line drawing','buddha engraving','buddhist lotus drawing'];
+const API='https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=960&gsrsearch=';
+async function addPic(info,title){
+ const blob=await (await fetch(info.thumburl)).blob(),url=URL.createObjectURL(blob);
+ try{
+  const i=await img(url),k=Math.min(1,1200/Math.max(i.width,i.height)),c=canvas(Math.round(i.width*k),Math.round(i.height*k)),g=ctx(c);
+  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);
+  // bỏ ảnh chuyển ra quá trống hoặc quá rậm, khó tô
+  const m=photoMask(c,5),dens=m.reduce((t,v)=>t+(v>0),0)/m.length;
+  if(dens<.015||dens>.28)return false;
+  const w0=wall,t=canvas(160,Math.round(160*c.height/c.width)),tg=ctx(t);tg.fillStyle='#fff';tg.fillRect(0,0,t.width,t.height);tg.drawImage(toLines(m,c.width,c.height),0,0,t.width,t.height);wall=w0;
+  const n=mine.reduce((x,p)=>Math.max(x,p.n),0)+1;
+  mine.push({id:'kho'+Date.now(),n,key:title,name:'Tranh '+n,src:c.toDataURL('image/jpeg',.9),thumb:t.toDataURL('image/jpeg',.8),page:info.descriptionurl,sens:5});
+  await kv('put','mine',mine);tabs();return true;
+ }finally{URL.revokeObjectURL(url)}
+}
+async function suggest(){
+ const today=new Date().toDateString(),last=await kv('get','day'),seen=new Set(await kv('get','seen')||[]);
+ // lần đầu lấy 9 tranh, mỗi ngày mới thêm 3 tranh, tối đa 30
+ let need=Math.min(30-mine.length,mine.length<9?9-mine.length:(last===today?0:3));
+ if(need<=0)return;
+ $('khomsg').textContent='Đang tìm tranh mới…';
+ let got=0,failed=0;
+ for(const q of QUERIES){
+  if(got>=need)break;
+  let pages=[];
+  try{const j=await (await fetch(API+encodeURIComponent(q))).json();pages=Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index)}catch(e){failed++;continue}
+  let perQuery=0;
+  for(const p of pages){
+   if(got>=need||perQuery>=3)break;
+   const i=p.imageinfo?.[0],lic=i?.extmetadata?.LicenseShortName?.value||'';
+   if(!i||seen.has(p.title)||!/^image\/(jpeg|png)$/.test(i.mime)||!/public domain|cc0|^pd/i.test(lic)||!/buddh|bodhisattva|guan.?yin|kannon|lotus/i.test(p.title))continue;
+   seen.add(p.title);
+   try{if(await addPic(i,p.title)){got++;perQuery++}}catch(e){}
+  }
+ }
+ await kv('put','seen',[...seen]);
+ if(got)await kv('put','day',today);
+ $('khomsg').textContent=got?`Đã lưu thêm ${got} tranh vào kho.`:failed===QUERIES.length?'Chưa tải được tranh gợi ý. Cần mạng, và bản xem trong claude.ai không tải được ảnh ngoài.':'Chưa có tranh mới phù hợp.';
+}
+$('sens').onchange=async e=>{cur.sens=+e.target.value;await kv('put','mine',mine);const h=hist;await load(cur);hist=h;progress()};
+let dl=null;(async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
+$('save').onclick=async()=>{
+ try{
+  const c=canvas(pc.width,pc.height),g=ctx(c);g.drawImage(pc,0,0);g.drawImage(lc,0,0);
+  if(dl){const blob=await new Promise(r=>c.toBlob(r,'image/png'));await dl.save({filename:`tranh-${cur.id}.png`,data:blob});$('msg').textContent='Đã lưu ảnh';return}
+  if(window.self===window.top){const a=document.createElement('a');a.href=c.toDataURL();a.download=`tranh-${cur.id}.png`;a.click();$('msg').textContent='Đã lưu ảnh';return}
+  $('out').innerHTML=`<p>Nhấn giữ vào ảnh để lưu:</p><img alt="Tranh đã tô" src="${c.toDataURL()}">`;$('out').style.display='block';$('out').scrollIntoView();
+ }catch(e){$('msg').textContent='Chưa lưu được ảnh, bạn thử lại nhé'}
+};
+function tabs(){
+ $('kho').replaceChildren(...mine.map(p=>{const b=document.createElement('button');b.style.padding='4px';b.setAttribute('aria-pressed',cur?.id===p.id);
+  const i=document.createElement('img');i.src=p.thumb;i.alt=p.name;i.style.cssText='width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:6px';
+  b.append(i,p.name);b.onclick=()=>{load(p);$('stage').scrollIntoView({behavior:'smooth'})};return b}));
+ $('tabs').replaceChildren(...PICS.map(p=>{const b=document.createElement('button');b.textContent=p.name;b.dataset.id=p.id;b.setAttribute('aria-pressed',cur?.id===p.id);b.onclick=()=>load(p);return b}))}
+function pick(el,name,c){color=c;[...$('pal').children].forEach(x=>x.setAttribute('aria-pressed',x===el));$('picked').textContent='Đang chọn: '+name}
+COLORS.forEach(([n,c])=>{const b=document.createElement('button');b.style.background=c;b.title=n;b.setAttribute('aria-label',n);b.onclick=()=>pick(b,n,c);$('pal').appendChild(b)});
+const lab=document.createElement('label');lab.title='Màu tự chọn';lab.innerHTML='<input type="color" id="custom" value="#c0582b" aria-label="Màu tự chọn">';$('pal').appendChild(lab);
+$('custom').oninput=e=>pick(lab,'Màu tự chọn',e.target.value);
+pick($('pal').firstChild,COLORS[0][0],color);
+kv('get','mine').then(async m=>{mine=m||[];tabs();await load(PICS[0]);suggest()});
+</script>
+</body>
+</html>
