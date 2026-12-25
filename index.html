@@ -16,6 +16,7 @@ button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var
 button:disabled{opacity:.4}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #quote{display:none!important}
+#nhac{align-items:center}#nhac select{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px;min-height:42px}#nhac input[type=range]{flex:1;min-width:90px;max-width:180px;accent-color:var(--acc)}#tenbai{font-size:.8rem;color:var(--mute);flex-basis:100%}
 </style>
 </head>
 <body>
@@ -42,7 +43,7 @@ footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:
 #picked{max-width:620px;margin:6px auto 0;font-size:.8rem;color:var(--mute);text-align:center}
 </style>
 <main>
-<header><h1>An Nhiên · Tô tranh Phật</h1><p>Không quảng cáo, không gói trả phí. Chọn màu rồi đổ màu hoặc vẽ cọ. Mỗi ngày app gợi ý một tranh.</p></header>
+<header><h1>An Nhiên · Tô tranh Phật</h1><p>Không quảng cáo, không gói trả phí. Chọn màu, bật nhạc, thả lỏng và tô từ tốn. Mỗi ngày app gợi ý một tranh.</p></header>
 <div id="goiy" style="font-size:.85rem;color:var(--acc)"></div>
 <nav class="row" id="tabs"></nav>
 <div class="row">
@@ -51,12 +52,20 @@ footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:
 <button id="mfill" aria-pressed="true">🪣 Đổ màu</button>
 <button id="mpen" aria-pressed="false">🖌 Vẽ cọ</button>
 <button id="mtrace" aria-pressed="false">✒️ Tô lại nét</button>
-<select id="size" aria-label="Cỡ cọ" style="font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px"><option value="5">Bút chì</option><option value="8">Nét nhỏ</option><option value="20" selected>Nét vừa</option><option value="46">Nét to</option></select>
+<select id="size" aria-label="Cỡ cọ" style="font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px"><option value="3">Nét mảnh</option><option value="5">Bút chì</option><option value="8">Nét nhỏ</option><option value="20" selected>Nét vừa</option><option value="46">Nét to</option></select>
+<button id="trong" aria-pressed="true" title="Cọ chỉ tô trong ô bạn chạm đầu tiên">🎯 Không lem</button>
 <button id="undo">↶ Hoàn tác</button>
 <button id="zin" aria-label="Phóng to">＋ To</button>
 <button id="zout" aria-label="Thu nhỏ">－ Nhỏ</button>
 <button id="clear">Xóa hết</button>
 <button id="save">Lưu ảnh</button>
+</div>
+<div class="row" id="nhac">
+<button id="play" aria-pressed="false">🎵 Bật nhạc</button>
+<select id="bai" aria-label="Chọn nhạc"><option value="chuong">Chuông thiền</option><option value="dan">Đàn ngũ cung</option><option value="suoi">Suối và chuông</option><option value="toi">Nhạc của tôi…</option></select>
+<input type="range" id="vol" min="0" max="100" value="55" aria-label="Âm lượng" hidden>
+<input type="file" id="file" accept="audio/*" hidden>
+<span id="tenbai"></span>
 </div>
 <div id="stage"></div>
 <div id="quote" aria-live="polite"></div>
@@ -315,13 +324,47 @@ function fill(x,y){
  g.putImageData(im,0,0);keep();progress();
 }
 const at=e=>{const r=pc.getBoundingClientRect();return[Math.max(0,Math.min(pc.width-1,Math.floor((e.clientX-r.left)*pc.width/r.width))),Math.max(0,Math.min(pc.height-1,Math.floor((e.clientY-r.top)*pc.height/r.height)))]};
+// vùng (ô) chứa điểm chạm, lấn 3px dưới nét
+function vung(x,y){
+ const w=pc.width,h=pc.height,n=w*h;x=Math.floor(x);y=Math.floor(y);let st=y*w+x;
+ if(wall[st]){let f=-1;for(let r=1;r<=16&&f<0;r++)for(const[dx,dy]of[[r,0],[-r,0],[0,r],[0,-r],[r,r],[-r,-r],[r,-r],[-r,r]]){const X=x+dx,Y=y+dy;if(X>=0&&X<w&&Y>=0&&Y<h&&!wall[Y*w+X]){f=Y*w+X;break}}if(f<0)return null;st=f}
+ const seen=new Uint8Array(n),q=new Int32Array(n);let len=1;q[0]=st;seen[st]=1;
+ const them=(t,tuong)=>{if(t>=0&&t<n&&!seen[t]&&!!wall[t]===tuong){seen[t]=1;q[len++]=t}};
+ for(let k=0;k<len;k++){const p=q[k],cx=p%w;if(cx)them(p-1,false);if(cx<w-1)them(p+1,false);them(p-w,false);them(p+w,false)}
+ let dau=0;for(let r=0;r<3;r++){const cuoi=len;for(let k=dau;k<cuoi;k++){const p=q[k];them(p-1,true);them(p+1,true);them(p-w,true);them(p+w,true)}dau=cuoi}
+ const c=canvas(w,h),g=c.getContext('2d'),im=g.createImageData(w,h);for(let k=0;k<len;k++)im.data[q[k]*4+3]=255;g.putImageData(im,0,0);return c;
+}
+const at2=e=>{const r=pc.getBoundingClientRect();return[(e.clientX-r.left)*pc.width/r.width,(e.clientY-r.top)*pc.height/r.height]};
+const tam=document.createElement('canvas');
 function bind(){
- let last=null;
+ let last=null,muot=null,dich=null,khung=null,cu=null,hai=false;const tay=new Map();
  pc.onclick=e=>{if(mode==='fill')fill(...at(e))};
- const line=(a,b)=>{const g=ctx(pc);g.strokeStyle=trace?muc(color):color;g.lineWidth=+$('size').value;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(...a);g.lineTo(b[0]+.01,b[1]);g.stroke()};
- pc.onpointerdown=e=>{if(mode!=='pen'||!e.isPrimary)return;pc.setPointerCapture(e.pointerId);snap();last=at(e);line(last,last)};
- pc.onpointermove=e=>{if(!last||!e.isPrimary)return;const p=at(e);line(last,p);last=p};
- pc.onpointerup=pc.onpointercancel=()=>{if(!last)return;last=null;keep();progress()};
+ const ve=(g,a,b)=>{g.strokeStyle=trace?muc(color):color;g.lineWidth=+$('size').value;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(...a);g.lineTo(b[0]+.01,b[1]);g.stroke()};
+ const line=(a,b)=>{
+  if(!khung){ve(ctx(pc),a,b);return}
+  const r=+$('size').value/2+2,x=Math.floor(Math.min(a[0],b[0])-r),y=Math.floor(Math.min(a[1],b[1])-r),
+   w=Math.ceil(Math.max(a[0],b[0])+r)-x,h=Math.ceil(Math.max(a[1],b[1])+r)-y;
+  tam.width=w;tam.height=h;const g=tam.getContext('2d');g.translate(-x,-y);ve(g,a,b);g.globalCompositeOperation='destination-in';g.drawImage(khung,0,0);ctx(pc).drawImage(tam,x,y);
+ };
+ // nét đi theo tay một cách êm, lọc bớt run tay
+ const toi=p=>{dich=p;muot=[muot[0]+(p[0]-muot[0])*.45,muot[1]+(p[1]-muot[1])*.45];line(last,muot);last=muot};
+ const giua=()=>{const[a,b]=[...tay.values()];return{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.hypot(a[0]-b[0],a[1]-b[1])||1}};
+ pc.onpointerdown=e=>{
+  if(mode!=='pen')return;pc.setPointerCapture(e.pointerId);tay.set(e.pointerId,[e.clientX,e.clientY]);
+  if(tay.size===2){ // hai ngón: phóng to, di chuyển tranh; bỏ nét vừa lỡ chạm
+   if(last){last=null;const h=hist.pop();if(h)ctx(pc).putImageData(h,0,0)}hai=true;cu=giua();return}
+  if(tay.size>1||hai)return;
+  const p=at2(e);khung=!trace&&$('trong').getAttribute('aria-pressed')==='true'?vung(...p):null;
+  snap();last=muot=dich=p;line(p,p)};
+ pc.onpointermove=e=>{
+  if(!tay.has(e.pointerId))return;tay.set(e.pointerId,[e.clientX,e.clientY]);
+  if(hai){if(tay.size<2)return;const m=giua(),S=$('stage'),r=S.getBoundingClientRect(),z=Math.min(4,Math.max(1,zoom*m.d/cu.d)),k=z/zoom;
+   const x=(S.scrollLeft+cu.x-r.left)*k-(m.x-r.left),y=(S.scrollTop+cu.y-r.top)*k-(m.y-r.top);zoom=z;applyZoom();S.scrollLeft=x;S.scrollTop=y;cu=m;return}
+  if(!last)return;const ev=e.getCoalescedEvents?.();(ev&&ev.length?ev:[e]).forEach(v=>toi(at2(v)))};
+ pc.onpointerup=pc.onpointercancel=e=>{
+  tay.delete(e.pointerId);
+  if(hai){if(!tay.size){hai=false;progress()}return}
+  if(!last)return;line(last,dich);last=null;keep();progress()};
 }
 function setMode(m){mode=m;$('mfill').setAttribute('aria-pressed',m==='fill');$('mpen').setAttribute('aria-pressed',m==='pen');$('stage').classList.toggle('pen',m==='pen')}
 let mauCu;
@@ -332,15 +375,16 @@ async function doiTo(on,m){
   if(on){mauCu=color;pick(b.find(x=>x.title==='Đen'),'Đen','#2b2420')}
   else{const i=COLORS.findIndex(c=>c[1]===mauCu);if(i>=0)pick(b[i],COLORS[i][0],mauCu)}
   await load(cur)}
- setMode(m);$('mtrace').setAttribute('aria-pressed',on);$('mpen').setAttribute('aria-pressed',!on&&m==='pen');
+ setMode(m);$('mtrace').setAttribute('aria-pressed',on);$('trong').hidden=on;$('mpen').setAttribute('aria-pressed',!on&&m==='pen');
 }
 $('mfill').onclick=()=>doiTo(false,'fill');$('mpen').onclick=()=>doiTo(false,'pen');$('mtrace').onclick=()=>doiTo(true,'pen');
+$('trong').onclick=()=>$('trong').setAttribute('aria-pressed',$('trong').getAttribute('aria-pressed')!=='true');
 $('undo').onclick=()=>{const h=hist.pop();if(h){ctx(pc).putImageData(h,0,0);keep();progress()}};
 // nút cần chạm 2 lần mới thực hiện
 function twice(id,warn,run){const b=$(id),t=b.textContent;let a=0;b.onclick=()=>{if(!a){b.textContent=warn;a=setTimeout(()=>{a=0;b.textContent=t},3000);return}clearTimeout(a);a=0;b.textContent=t;run()}}
 twice('clear','Chạm lần nữa để xóa',()=>{snap();const g=ctx(pc);g.fillStyle='#fff';g.fillRect(0,0,pc.width,pc.height);keep();progress()});
 function applyZoom(){$('wrap').style.width=zoom*100+'%'}
-$('zin').onclick=()=>{zoom=Math.min(3,zoom+.5);applyZoom()};
+$('zin').onclick=()=>{zoom=Math.min(4,zoom+.5);applyZoom()};
 $('zout').onclick=()=>{zoom=Math.max(1,zoom-.5);applyZoom()};
 let dl=null;(async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
 $('save').onclick=async()=>{
@@ -364,6 +408,63 @@ pick($('pal').firstChild,COLORS[0][0],color);
 const homNay=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)%3;
 $('goiy').textContent='Gợi ý hôm nay: '+PICS[homNay].name;
 tabs();load(PICS[homNay]);
+
+// ---- Nhạc thiền: app tự tạo âm thanh (không lời, không cần mạng) hoặc phát tệp của người dùng ----
+let ac,tong,vang,dang=false,hen=[],nguon=[],tep=null,buoc=4;
+const may=new Audio();may.loop=true;
+const am=()=>(+$('vol').value/100)**1.5;
+function moAm(){
+ if(ac)return;ac=new(window.AudioContext||window.webkitAudioContext)();
+ tong=ac.createGain();tong.gain.value=am();tong.connect(ac.destination);
+ vang=ac.createDelay(2);vang.delayTime.value=.53;const hoi=ac.createGain(),loc=ac.createBiquadFilter();hoi.gain.value=.38;loc.frequency.value=1800;
+ vang.connect(loc);loc.connect(hoi);hoi.connect(vang);loc.connect(tong);
+}
+function not(f,dau,dai,to,len,out){
+ const t=ac.currentTime+dau,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(to,t+len);g.gain.exponentialRampToValueAtTime(.0001,t+dai);
+ o.connect(g);g.connect(out);o.start(t);o.stop(t+dai+.1);nguon.push(o);o.onended=()=>{nguon=nguon.filter(x=>x!==o)};return g;
+}
+function chuong(f=220,to=.16){[[1,1,11],[1.004,.7,11],[2.76,.35,6],[5.4,.12,3]].forEach(([k,a,d])=>{const g=not(f*k,0,d,to*a,.02,tong);g.connect(vang)})}
+function nen(fs,to){ // tiếng nền ngân dài, phập phồng như hơi thở
+ fs.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),l=ac.createOscillator(),d=ac.createGain();
+  o.frequency.value=f;g.gain.value=to;l.frequency.value=.05+i*.023;d.gain.value=to*.6;l.connect(d);d.connect(g.gain);o.connect(g);g.connect(tong);o.start();l.start();nguon.push(o,l)});
+}
+function suoi(){
+ const n=ac.sampleRate*4,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);let v=0;
+ for(let i=0;i<n;i++){v=(v+.02*(Math.random()*2-1))/1.02;d[i]=v*3.5}
+ for(let i=0;i<2000;i++){const k=i/2000;d[i]=d[i]*k+d[n-2000+i]*(1-k)}
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;s.loop=true;s.loopEnd=(n-2000)/ac.sampleRate;f.type='bandpass';f.frequency.value=900;f.Q.value=.5;g.gain.value=.22;
+ s.connect(f);f.connect(g);g.connect(tong);s.start();nguon.push(s);
+}
+const lap=(fn,min,max)=>{const chay=()=>{if(!dang)return;fn();hen.push(setTimeout(chay,min+Math.random()*(max-min)))};chay()};
+const NGU=[261.63,293.66,329.63,392,440,523.25,587.33,659.25];
+function phat(bai){
+ if(bai==='chuong'){nen([110,164.81,220],.035);lap(()=>chuong([196,220,261.63][Math.random()*3|0]),9000,14000)}
+ if(bai==='dan'){nen([130.81,196],.025);lap(()=>{buoc=Math.max(0,Math.min(7,buoc+[-2,-1,-1,1,1,2][Math.random()*6|0]));
+   const g=not(NGU[buoc],0,3.5,.13,.03,tong);g.connect(vang);not(NGU[buoc]*2,0,1.4,.025,.02,tong);
+   if(Math.random()<.2)not(NGU[buoc]/2,.05,4,.08,.2,tong)},1500,3000)}
+ if(bai==='suoi'){suoi();lap(()=>chuong(261.63,.09),14000,22000)}
+}
+function tat(){
+ dang=false;hen.forEach(clearTimeout);hen=[];nguon.forEach(o=>{try{o.stop()}catch(e){}});nguon=[];may.pause();
+ if(ac){tong.disconnect();vang.disconnect();ac.close();ac=null}
+}
+async function bat(){
+ tat();const bai=$('bai').value;
+ if(bai==='toi'){
+  if(!tep){const l=await kv('get','nhac');if(l)tep=l}
+  if(!tep){$('file').click();nut();return}
+  if(may.dataset.ten!==tep.name){may.src=URL.createObjectURL(tep.blob);may.dataset.ten=tep.name}
+  may.volume=am();try{await may.play();dang=true}catch(e){$('msg').textContent='Không phát được tệp này'}
+  $('tenbai').innerHTML='';const d=document.createElement('button');d.textContent='Đổi bài';d.onclick=()=>$('file').click();$('tenbai').append('Đang chọn: '+tep.name+' ',d);
+ }else{$('tenbai').textContent='';moAm();await ac.resume();dang=true;phat(bai)}
+ nut();
+}
+function nut(){$('vol').hidden=!dang;$('play').setAttribute('aria-pressed',dang);$('play').textContent=dang?'⏸ Tắt nhạc':'🎵 Bật nhạc'}
+$('play').onclick=()=>{if(dang){tat();nut()}else bat()};
+$('bai').onchange=()=>bat();
+$('vol').oninput=()=>{if(tong)tong.gain.value=am();may.volume=am()};
+$('file').onchange=e=>{const t=e.target.files[0];if(!t)return;tep={name:t.name,blob:t};kv('put','nhac',tep);$('bai').value='toi';may.dataset.ten='';bat()};
 </script>
 </body>
 </html>
