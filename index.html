@@ -15,6 +15,7 @@ button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--
 button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc);font-weight:600}
 button:disabled{opacity:.4}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#quote{display:none!important}
 </style>
 </head>
 <body>
@@ -223,7 +224,26 @@ function photoMask(c,sens){
   if(q.length<min)q.forEach(p=>m[p]=0)}
  return m;
 }
-async function linesFor(p){
+// câu kinh nằm trong tranh: chữ rỗng và khung đều tô được
+function themKinh(base,p){
+ const W=1200,H=Math.round(base.height*W/base.width),FS=92,LH=132;
+ const m=ctx(canvas(1,1));m.font=`900 ${FS}px Arial, sans-serif`;
+ const lines=[''];
+ for(const w of p.q.normalize('NFC').split(' ')){const t=(lines[lines.length-1]+' '+w).trim();if(m.measureText(t).width>W-170&&lines[lines.length-1])lines.push(w);else lines[lines.length-1]=t}
+ const bh=lines.length*LH+240,c=canvas(W,H+bh),g=ctx(c);
+ g.drawImage(base,0,0,W,H);
+ g.strokeStyle='rgb(58,44,32)';g.lineJoin='round';g.lineWidth=5;
+ for(const i of [26,44]){g.beginPath();g.roundRect(i,H+i-10,W-2*i,bh-2*i,30);g.stroke()}
+ g.textAlign='center';g.textBaseline='alphabetic';
+ const chu=(t,y,size,lw)=>{g.font=`900 ${size}px Arial, sans-serif`;g.letterSpacing='3px';g.lineWidth=lw;g.strokeText(t,W/2,y);g.globalCompositeOperation='destination-out';g.fillText(t,W/2,y);g.globalCompositeOperation='source-over'};
+ lines.forEach((t,i)=>chu(t,H+160+i*LH,FS,8));
+ chu(p.src.replace('Ý kệ ','Ý Kinh '),H+160+lines.length*LH,62,7);
+ const d=g.getImageData(0,0,c.width,c.height).data;wall=new Uint8Array(c.width*c.height);
+ for(let i=0;i<wall.length;i++)wall[i]=d[i*4+3]>110?1:0;
+ return c;
+}
+async function linesFor(p){return themKinh(await netTranh(p),p)}
+async function netTranh(p){
  if(p.make){
   const [vb,body]=p.make();
   const c=await svgCanvas(vb,body,'.r{stroke:#000;stroke-width:1.7;stroke-linejoin:round;fill:#fff}.d{fill:none;stroke:#000;stroke-width:1.9;stroke-linecap:round}');
